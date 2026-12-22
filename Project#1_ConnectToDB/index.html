@@ -1,1 +1,174 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registro de Personas - MySQL</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f6f9;
+            max-width: 700px;
+            margin: 40px auto;
+            padding: 20px;
+        }
+        .card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        h2 {
+            margin-top: 0;
+            color: #333;
+        }
+        label {
+            display: block;
+            margin-top: 10px;
+            font-weight: bold;
+        }
+        input {
+            width: 100%;
+            padding: 8px;
+            margin-top: 4px;
+            box-sizing: border-box;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        button {
+            margin-top: 15px;
+            padding: 10px 16px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 15px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        #mensaje {
+            margin-top: 10px;
+            font-weight: bold;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+        }
+        th {
+            background-color: #007bff;
+            color: white;
+        }
+    </style>
+</head>
+<body>
 
+    <div class="card">
+        <h2>Guardar Registro en MySQL</h2>
+        <form id="formPersona">
+            <label for="nombre">Nombre:</label>
+            <input type="text" id="nombre" required placeholder="Ej: Ana López">
+
+            <label for="edad">Edad:</label>
+            <input type="number" id="edad" required min="0" placeholder="Ej: 25">
+
+            <label for="dinero">Dinero ($):</label>
+            <input type="number" id="dinero" required step="0.01" placeholder="Ej: 150.50">
+
+            <button type="submit">Guardar</button>
+        </form>
+        <div id="mensaje"></div>
+    </div>
+
+    <div class="card">
+        <h2>Registros Guardados</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Nombre</th>
+                    <th>Edad</th>
+                    <th>Dinero ($)</th>
+                </tr>
+            </thead>
+            <tbody id="tablaBody">
+                <tr><td colspan="4">Cargando datos...</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        const API_URL = "api.php";
+
+        // Cargar registros al abrir la página
+        async function cargarDatos() {
+            const tbody = document.getElementById("tablaBody");
+            try {
+                const res = await fetch(API_URL);
+                const datos = await res.json();
+
+                if (datos.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="4">No hay registros todavía.</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = datos.map(p => `
+                    <tr>
+                        <td>${p.id}</td>
+                        <td>${p.nombre}</td>
+                        <td>${p.edad}</td>
+                        <td>$${parseFloat(p.dinero).toFixed(2)}</td>
+                    </tr>
+                `).join("");
+            } catch (err) {
+                tbody.innerHTML = '<tr><td colspan="4">Error al conectar con api.php</td></tr>';
+            }
+        }
+
+        // Enviar nuevo registro a MySQL
+        document.getElementById("formPersona").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const mensaje = document.getElementById("mensaje");
+
+            const payload = {
+                nombre: document.getElementById("nombre").value.trim(),
+                edad: parseInt(document.getElementById("edad").value),
+                dinero: parseFloat(document.getElementById("dinero").value)
+            };
+
+            try {
+                const res = await fetch(API_URL, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+                const resultado = await res.json();
+
+                if (res.ok) {
+                    mensaje.style.color = "green";
+                    mensaje.textContent = "Registro guardado correctamente.";
+                    document.getElementById("formPersona").reset();
+                    cargarDatos();
+                } else {
+                    mensaje.style.color = "red";
+                    mensaje.textContent = resultado.error || "Error al guardar.";
+                }
+            } catch (err) {
+                mensaje.style.color = "red";
+                mensaje.textContent = "No se pudo conectar con el servidor.";
+            }
+        });
+
+        cargarDatos();
+    </script>
+
+</body>
+</html>
