@@ -1,0 +1,457 @@
+```html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gestor de Inversiones</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<style type="text/tailwindcss">
+  .campo { @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500; }
+  .btn { @apply rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50; }
+  .btn-pri { @apply rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700; }
+</style>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-800">
+<main class="mx-auto max-w-[96rem] space-y-4 p-4">
+  <header class="space-y-3">
+    <h1 class="text-2xl font-bold">Gestor de Inversiones</h1>
+    <div id="kpis" class="grid grid-cols-2 gap-3 lg:grid-cols-4"></div>
+  </header>
+
+  <details class="rounded-xl bg-white p-3 text-sm shadow-sm">
+    <summary class="cursor-pointer font-semibold text-indigo-700">¿Cómo funciona esto? Guía rápida de conceptos</summary>
+    <div class="mt-3 grid gap-3 text-slate-600 md:grid-cols-2">
+      <p><b>Capital (monto invertido):</b> el dinero que tú pones al inicio.</p>
+      <p><b>Monto a recibir (a pagar):</b> lo que te devolverán en total al final, capital más ganancia.</p>
+      <p><b>Interés:</b> la ganancia. Es <i>monto a recibir − capital</i>.</p>
+      <p><b>Cuotas:</b> en cuántos pagos te devuelven el dinero. Si es 1, te pagan todo al vencimiento. El valor de cada cuota es <i>monto a recibir ÷ cuotas</i>.</p>
+      <p><b>Capital recuperado:</b> la parte de tu capital que ya volvió a ti. Se calcula repartiendo el capital en partes iguales entre las cuotas: <i>capital × cuotas pagadas ÷ cuotas</i>. <b>Por recuperar</b> es lo que falta.</p>
+      <p><b>Rendimiento %:</b> cuánto ganas sobre lo invertido durante todo el plazo: <i>interés ÷ capital × 100</i>.</p>
+      <p><b>Rendimiento anual:</b> el rendimiento llevado a un año, para comparar inversiones de distinta duración (necesita fecha de inicio y de vencimiento).</p>
+      <p><b>Rendimiento real:</b> el rendimiento anual menos la inflación. Si es negativo, ganas menos de lo que suben los precios y tu dinero pierde poder de compra. Puedes cambiar la inflación estimada en la barra de herramientas.</p>
+      <p class="md:col-span-2"><b>Ejemplo:</b> inviertes $1.000 y te devolverán $1.100 en 12 cuotas durante 1 año. Interés = $100, rendimiento = 10 %, cada cuota = $91,67. Con una inflación del 2 %, el rendimiento real es aproximadamente 7,8 %.</p>
+      <p class="md:col-span-2 text-xs text-slate-400">Los cálculos son estimaciones simples para tu control personal; no constituyen asesoría financiera.</p>
+    </div>
+  </details>
+
+  <section class="grid gap-2 rounded-xl bg-white p-3 shadow-sm sm:grid-cols-2 lg:grid-cols-6">
+    <input id="buscar" type="search" class="campo lg:col-span-2" placeholder="Buscar..." aria-label="Buscar">
+    <select id="fDueno" class="campo" aria-label="Filtrar por dueño"></select>
+    <select id="fEntidad" class="campo" aria-label="Filtrar por entidad"></select>
+    <select id="fEstado" class="campo" aria-label="Filtrar por estado"></select>
+    <select id="agrupar" class="campo" aria-label="Agrupar por">
+      <option value="">Agrupar por: Ninguno</option>
+      <option value="dueno">Agrupar por: Dueño</option>
+      <option value="entidad">Agrupar por: Entidad</option>
+      <option value="estado">Agrupar por: Estado</option>
+    </select>
+    <div class="flex flex-wrap items-center justify-between gap-2 sm:col-span-2 lg:col-span-6">
+      <label class="flex items-center gap-2 text-sm text-slate-600" title="Se usa para calcular el rendimiento real">
+        Inflación anual estimada (%)
+        <input id="inflacion" type="number" step="0.1" class="campo !w-24" value="2">
+      </label>
+      <div class="flex flex-wrap gap-2">
+        <button id="btnExportar" class="btn">Exportar JSON</button>
+        <button id="btnImportar" class="btn">Importar JSON</button>
+        <input id="archivo" type="file" accept=".json,application/json" class="hidden">
+        <button id="btnNueva" class="btn-pri">+ Nueva Inversión</button>
+      </div>
+    </div>
+  </section>
+
+  <p id="aviso" role="status" class="hidden rounded-lg bg-amber-100 p-3 text-sm text-amber-900"></p>
+
+  <div class="overflow-x-auto rounded-xl bg-white shadow-sm">
+    <table class="w-full text-left text-sm">
+      <thead id="cabecera" class="border-b bg-slate-50 text-xs uppercase text-slate-500"></thead>
+      <tbody id="cuerpo" class="divide-y divide-slate-100"></tbody>
+    </table>
+  </div>
+</main>
+
+<dialog id="modal" class="m-auto w-[95%] max-w-2xl rounded-xl p-0 shadow-xl backdrop:bg-slate-900/50">
+  <form id="form" class="grid gap-3 p-5 sm:grid-cols-2">
+    <h2 id="modalTitulo" class="text-lg font-semibold sm:col-span-2"></h2>
+    <input type="hidden" name="id">
+    <label class="text-sm">Nombre<input name="nombre" class="campo" required></label>
+    <label class="text-sm">Dueño<input name="dueno" class="campo" required></label>
+    <label class="text-sm">Entidad<input name="entidad" class="campo" required></label>
+    <label class="text-sm">Estado<select name="estado" class="campo"></select></label>
+    <label class="text-sm">Capital invertido<input name="montoInvertido" type="number" min="0" step="0.01" class="campo" required></label>
+    <label class="text-sm">Monto total a recibir<input name="montoAPagar" type="number" min="0" step="0.01" class="campo" required></label>
+    <label class="text-sm">Fecha de inicio<input name="fechaInicio" type="date" class="campo"></label>
+    <label class="text-sm">Fecha de vencimiento<input name="fechaVencimiento" type="date" class="campo" required></label>
+    <label class="text-sm">Número de cuotas<input name="cuotas" type="number" min="1" step="1" value="1" class="campo" required></label>
+    <label class="text-sm">Cuotas ya pagadas<input name="cuotasPagadas" type="number" min="0" step="1" value="0" class="campo" required></label>
+    <p id="vista" class="rounded-lg bg-indigo-50 p-3 text-sm text-indigo-900 sm:col-span-2"></p>
+    <label class="text-sm sm:col-span-2">Notas<textarea name="notas" rows="2" class="campo"></textarea></label>
+    <div class="flex justify-end gap-2 sm:col-span-2">
+      <button type="button" class="btn" onclick="modal.close()">Cancelar</button>
+      <button class="btn-pri">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="confirmar" class="m-auto w-[95%] max-w-sm rounded-xl p-5 shadow-xl backdrop:bg-slate-900/50">
+  <p id="confirmarTexto" class="mb-4"></p>
+  <div class="flex justify-end gap-2">
+    <button class="btn" onclick="confirmar.close()">Cancelar</button>
+    <button id="btnSi" class="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"></button>
+  </div>
+</dialog>
+
+<script>
+const CLAVE = 'inversiones_v2';
+const CLAVE_ANTERIOR = 'inversiones_v1';
+const CLAVE_INFLACION = 'inversiones_inflacion';
+const ESTADOS = ['Al día', 'Pendiente', 'Finalizada'];
+const COLORES = { 'Al día': 'bg-emerald-100 text-emerald-800', 'Pendiente': 'bg-amber-100 text-amber-800', 'Finalizada': 'bg-slate-200 text-slate-700' };
+const COLUMNAS = [
+  ['nombre', 'Nombre', 'Nombre de la inversión'],
+  ['dueno', 'Dueño', 'Persona a cuyo nombre está'],
+  ['entidad', 'Entidad', 'Banco, cooperativa o persona que recibe el dinero'],
+  ['montoInvertido', 'Capital', 'Dinero que pusiste al inicio'],
+  ['montoAPagar', 'A recibir', 'Total que te devolverán (capital + interés)'],
+  ['interes', 'Interés', 'Ganancia: a recibir − capital'],
+  ['rendPct', 'Rend. %', 'Ganancia total sobre el capital durante todo el plazo'],
+  ['rendAnual', 'Rend. anual', 'Rendimiento llevado a un año (requiere fecha de inicio)'],
+  ['rendReal', 'Rend. real', 'Rendimiento anual menos la inflación estimada'],
+  ['cuotas', 'Cuotas', 'Cuotas pagadas / cuotas totales'],
+  ['valorCuota', 'Valor cuota', 'Monto a recibir ÷ número de cuotas'],
+  ['capRec', 'Capital recuperado', 'Parte del capital que ya volvió a ti'],
+  ['capPorRec', 'Por recuperar', 'Parte del capital que aún falta recibir'],
+  ['fechaInicio', 'Inicio', 'Fecha en que empezó la inversión'],
+  ['fechaVencimiento', 'Vencimiento', 'Fecha en que termina'],
+  ['estado', 'Estado', 'Al día, Pendiente o Finalizada']
+];
+
+const $ = id => document.getElementById(id);
+const dinero = n => new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' }).format(n);
+const pct = n => n === null || !Number.isFinite(n) ? '—' : n.toFixed(2).replace('.', ',') + ' %';
+const fechaCorta = s => s ? s.split('-').reverse().join('/') : '—';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const sumar = (lista, f) => lista.reduce((t, x) => t + f(x), 0);
+const plano = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const hoyISO = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+
+let inflacion = 2;
+try {
+  const g = parseFloat(localStorage.getItem(CLAVE_INFLACION));
+  if (Number.isFinite(g)) inflacion = g;
+} catch (_) {}
+$('inflacion').value = inflacion;
+
+const EJEMPLOS = [
+  ['Depósito a plazo', 'Ana', 'Banco Pichincha', 5000, 5425, '2026-03-15', '2027-03-15', 1, 0, 'Al día', 'Pago único al vencimiento'],
+  ['Póliza acumulativa', 'Carlos', 'Produbanco', 3000, 3210, '2026-07-10', '2027-01-10', 6, 4, 'Pendiente', 'Confirmar renovación'],
+  ['Fondo de inversión', 'Ana', 'Banco Guayaquil', 2500, 2700, '2026-06-30', '2027-06-30', 12, 6, 'Al día', ''],
+  ['Préstamo privado', 'María', 'Cooperativa JEP', 1500, 1680, '2026-05-20', '2026-11-20', 6, 6, 'Finalizada', 'Cobrado completo'],
+  ['Certificado de depósito', 'Carlos', 'Banco Pichincha', 4000, 4360, '2026-08-05', '2027-08-05', 12, 4, 'Al día', '']
+].map(f => ({ id: nuevoId(), nombre: f[0], dueno: f[1], entidad: f[2], montoInvertido: f[3], montoAPagar: f[4], fechaInicio: f[5], fechaVencimiento: f[6], cuotas: f[7], cuotasPagadas: f[8], estado: f[9], notas: f[10] }));
+
+function normalizar(x) {
+  const texto = v => String(v ?? '').trim();
+  const numero = v => {
+    const n = Number(v);
+    if (!Number.isFinite(n) || n < 0) throw new Error('monto no válido');
+    return n;
+  };
+  const fecha = v => /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '';
+  if (!x || !texto(x.nombre)) throw new Error('registro sin nombre');
+  const cuotas = Math.max(1, parseInt(x.cuotas, 10) || 1);
+  const estado = ESTADOS.includes(x.estado) ? x.estado : 'Pendiente';
+  let pagadas = Math.min(cuotas, Math.max(0, parseInt(x.cuotasPagadas, 10) || 0));
+  if (estado === 'Finalizada') pagadas = cuotas;
+  const r = {
+    id: texto(x.id) || nuevoId(),
+    nombre: texto(x.nombre),
+    dueno: texto(x.dueno),
+    entidad: texto(x.entidad),
+    montoInvertido: numero(x.montoInvertido),
+    montoAPagar: numero(x.montoAPagar),
+    fechaInicio: fecha(x.fechaInicio),
+    fechaVencimiento: fecha(x.fechaVencimiento),
+    cuotas,
+    cuotasPagadas: pagadas,
+    estado,
+    notas: texto(x.notas)
+  };
+  if (r.fechaInicio && r.fechaVencimiento && r.fechaVencimiento < r.fechaInicio) throw new Error('el vencimiento es anterior al inicio');
+  return r;
+}
+
+function calc(x) {
+  const interes = x.montoAPagar - x.montoInvertido;
+  const rendPct = x.montoInvertido > 0 ? interes / x.montoInvertido * 100 : 0;
+  const dias = x.fechaInicio && x.fechaVencimiento ? (Date.parse(x.fechaVencimiento) - Date.parse(x.fechaInicio)) / 864e5 : 0;
+  const rendAnual = dias > 0 ? rendPct / dias * 365 : null;
+  const rendReal = rendAnual === null ? null : ((1 + rendAnual / 100) / (1 + inflacion / 100) - 1) * 100;
+  const capRec = x.montoInvertido * x.cuotasPagadas / x.cuotas;
+  return {
+    interes, rendPct, rendAnual, rendReal, dias,
+    valorCuota: x.montoAPagar / x.cuotas,
+    capRec,
+    capPorRec: x.montoInvertido - capRec
+  };
+}
+
+function avisar(mensaje) {
+  $('aviso').textContent = mensaje;
+  $('aviso').classList.remove('hidden');
+}
+
+function cargar() {
+  let crudo = null;
+  try {
+    crudo = localStorage.getItem(CLAVE) ?? localStorage.getItem(CLAVE_ANTERIOR);
+    if (crudo !== null) return JSON.parse(crudo).map(normalizar);
+  } catch (e) {
+    try { if (crudo) localStorage.setItem(CLAVE + '_respaldo', crudo); } catch (_) {}
+    avisar('No se pudieron leer los datos guardados. Se muestran los ejemplos.');
+  }
+  return EJEMPLOS;
+}
+
+function guardar() {
+  try { localStorage.setItem(CLAVE, JSON.stringify(datos)); }
+  catch (e) { avisar('No se pudo guardar en este navegador. Exporta un JSON para no perder tus cambios.'); }
+}
+
+let datos = cargar();
+let orden = { campo: 'fechaVencimiento', dir: 1 };
+
+function llenarFiltro(id, etiqueta, valores) {
+  const sel = $(id), actual = sel.value;
+  sel.innerHTML = `<option value="">${etiqueta}: Todos</option>` + valores.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+  sel.value = valores.includes(actual) ? actual : '';
+}
+
+function valorOrden(x, campo) {
+  const c = calc(x);
+  if (campo === 'cuotas') return x.cuotasPagadas / x.cuotas;
+  return campo in c ? c[campo] : x[campo];
+}
+
+function filtrar() {
+  const q = plano($('buscar').value.trim());
+  return datos.filter(x =>
+    (!$('fDueno').value || x.dueno === $('fDueno').value) &&
+    (!$('fEntidad').value || x.entidad === $('fEntidad').value) &&
+    (!$('fEstado').value || x.estado === $('fEstado').value) &&
+    plano([x.nombre, x.dueno, x.entidad, x.estado, x.notas, x.montoInvertido, x.montoAPagar, x.fechaInicio, x.fechaVencimiento].join(' ')).includes(q)
+  ).sort((a, b) => {
+    let va = valorOrden(a, orden.campo), vb = valorOrden(b, orden.campo);
+    if (va === null) va = -Infinity;
+    if (vb === null) vb = -Infinity;
+    const r = typeof va === 'string' ? va.localeCompare(vb, 'es', { numeric: true }) : (va === vb ? 0 : va - vb);
+    return r * orden.dir;
+  });
+}
+
+function pintarKpis(lista) {
+  const porEntidad = {};
+  lista.forEach(x => porEntidad[x.entidad] = (porEntidad[x.entidad] || 0) + x.montoInvertido);
+  const mayor = Object.entries(porEntidad).sort((a, b) => b[1] - a[1])[0];
+  const vigentes = lista.filter(x => x.estado !== 'Finalizada');
+  const cs = lista.map(x => ({ x, c: calc(x) }));
+  const capital = sumar(lista, x => x.montoInvertido);
+  const interes = sumar(cs, o => o.c.interes);
+  const capRec = sumar(cs, o => o.c.capRec);
+  const conFechas = cs.filter(o => o.c.dias > 0);
+  const base = sumar(conFechas, o => o.x.montoInvertido * o.c.dias / 365);
+  const anualPond = base > 0 ? sumar(conFechas, o => o.c.interes) / base * 100 : null;
+  const realPond = anualPond === null ? null : ((1 + anualPond / 100) / (1 + inflacion / 100) - 1) * 100;
+  $('kpis').innerHTML = [
+    ['Total Invertido', dinero(capital), 'Según filtros'],
+    ['Total a Pagar', dinero(sumar(vigentes, x => x.montoAPagar)), 'Sin finalizadas'],
+    ['Inversiones Activas', vigentes.length, 'Al día + Pendientes'],
+    ['Mayor Entidad', mayor ? mayor[0] : '—', mayor ? dinero(mayor[1]) + ' invertidos' : 'Sin datos'],
+    ['Interés Esperado', dinero(interes), capital > 0 ? 'Rend. total ' + pct(interes / capital * 100) : 'Sin datos'],
+    ['Capital Recuperado', dinero(capRec), capital > 0 ? pct(capRec / capital * 100) + ' del capital' : 'Sin datos'],
+    ['Capital por Recuperar', dinero(capital - capRec), 'Aún no devuelto'],
+    ['Rend. Real Anual', pct(realPond), anualPond === null ? 'Faltan fechas de inicio' : 'Anual ' + pct(anualPond) + ' − inflación ' + pct(inflacion)]
+  ].map(([titulo, valor, nota]) => `
+    <div class="rounded-xl bg-white p-4 shadow-sm">
+      <p class="text-xs uppercase text-slate-500">${titulo}</p>
+      <p class="break-words text-xl font-bold">${esc(valor)}</p>
+      <p class="text-xs text-slate-400">${esc(nota)}</p>
+    </div>`).join('');
+}
+
+function fila(x) {
+  const c = calc(x);
+  const avance = Math.round(x.cuotasPagadas / x.cuotas * 100);
+  const colorReal = c.rendReal === null ? '' : (c.rendReal < 0 ? 'text-red-600' : 'text-emerald-700');
+  return `<tr class="hover:bg-slate-50">
+    <td class="px-3 py-2"><div class="font-medium">${esc(x.nombre)}</div>${x.notas ? `<div class="max-w-[14rem] truncate text-xs text-slate-400" title="${esc(x.notas)}">${esc(x.notas)}</div>` : ''}</td>
+    <td class="px-3 py-2">${esc(x.dueno)}</td>
+    <td class="px-3 py-2">${esc(x.entidad)}</td>
+    <td class="whitespace-nowrap px-3 py-2">${dinero(x.montoInvertido)}</td>
+    <td class="whitespace-nowrap px-3 py-2">${dinero(x.montoAPagar)}</td>
+    <td class="whitespace-nowrap px-3 py-2">${dinero(c.interes)}</td>
+    <td class="whitespace-nowrap px-3 py-2">${pct(c.rendPct)}</td>
+    <td class="whitespace-nowrap px-3 py-2">${pct(c.rendAnual)}</td>
+    <td class="whitespace-nowrap px-3 py-2 font-medium ${colorReal}">${pct(c.rendReal)}</td>
+    <td class="whitespace-nowrap px-3 py-2">
+      <div>${x.cuotasPagadas}/${x.cuotas}</div>
+      <div class="mt-1 h-1.5 w-16 rounded bg-slate-200"><div class="h-1.5 rounded bg-indigo-500" style="width:${avance}%"></div></div>
+    </td>
+    <td class="whitespace-nowrap px-3 py-2">${dinero(c.valorCuota)}</td>
+    <td class="whitespace-nowrap px-3 py-2">${dinero(c.capRec)}</td>
+    <td class="whitespace-nowrap px-3 py-2">${dinero(c.capPorRec)}</td>
+    <td class="whitespace-nowrap px-3 py-2">${fechaCorta(x.fechaInicio)}</td>
+    <td class="whitespace-nowrap px-3 py-2">${fechaCorta(x.fechaVencimiento)}</td>
+    <td class="px-3 py-2"><span class="whitespace-nowrap rounded-full px-2 py-1 text-xs ${COLORES[x.estado]}">${x.estado}</span></td>
+    <td class="whitespace-nowrap px-3 py-2">
+      <button class="text-indigo-600 hover:underline" data-accion="editar" data-id="${esc(x.id)}">Editar</button>
+      <button class="ml-2 text-red-600 hover:underline" data-accion="eliminar" data-id="${esc(x.id)}">Eliminar</button>
+    </td>
+  </tr>`;
+}
+
+function render() {
+  const unicos = c => [...new Set(datos.map(x => x[c]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+  llenarFiltro('fDueno', 'Dueño', unicos('dueno'));
+  llenarFiltro('fEntidad', 'Entidad', unicos('entidad'));
+  llenarFiltro('fEstado', 'Estado', ESTADOS);
+  const lista = filtrar();
+  pintarKpis(lista);
+
+  $('cabecera').innerHTML = '<tr>' + COLUMNAS.map(([c, t, ayuda]) => `
+    <th class="px-3 py-3" title="${esc(ayuda)}" aria-sort="${orden.campo === c ? (orden.dir > 0 ? 'ascending' : 'descending') : 'none'}">
+      <button class="whitespace-nowrap text-left font-semibold uppercase" data-orden="${c}">${t} ${orden.campo === c ? (orden.dir > 0 ? '▲' : '▼') : ''}</button>
+    </th>`).join('') + '<th class="px-3 py-3">Acciones</th></tr>';
+
+  const grupo = $('agrupar').value;
+  let html = '';
+  if (grupo) {
+    [...new Set(lista.map(x => x[grupo]))].sort((a, b) => a.localeCompare(b, 'es')).forEach(g => {
+      const items = lista.filter(x => x[grupo] === g);
+      const cap = sumar(items, x => x.montoInvertido);
+      const int = sumar(items, x => x.montoAPagar - x.montoInvertido);
+      const rec = sumar(items, x => calc(x).capRec);
+      html += `<tr class="bg-indigo-50 font-semibold">
+        <td class="px-3 py-2" colspan="3">${esc(g || '—')} (${items.length})</td>
+        <td class="whitespace-nowrap px-3 py-2">${dinero(cap)}</td>
+        <td class="whitespace-nowrap px-3 py-2">${dinero(sumar(items, x => x.montoAPagar))}</td>
+        <td class="whitespace-nowrap px-3 py-2">${dinero(int)}</td>
+        <td class="whitespace-nowrap px-3 py-2">${pct(cap > 0 ? int / cap * 100 : 0)}</td>
+        <td colspan="4" class="px-3 py-2"></td>
+        <td class="whitespace-nowrap px-3 py-2">${dinero(rec)}</td>
+        <td class="whitespace-nowrap px-3 py-2">${dinero(cap - rec)}</td>
+        <td colspan="4" class="px-3 py-2 text-xs text-slate-500">Subtotal</td>
+      </tr>` + items.map(fila).join('');
+    });
+  } else {
+    html = lista.map(fila).join('');
+  }
+  $('cuerpo').innerHTML = html || '<tr><td colspan="17" class="p-6 text-center text-slate-500">No hay inversiones para mostrar.</td></tr>';
+}
+
+function vistaPrevia() {
+  const f = $('form').elements;
+  const cap = parseFloat(f.montoInvertido.value), rec = parseFloat(f.montoAPagar.value);
+  const cuotas = Math.max(1, parseInt(f.cuotas.value, 10) || 1);
+  if (!Number.isFinite(cap) || !Number.isFinite(rec)) {
+    $('vista').textContent = 'Completa capital y monto a recibir para ver el cálculo automático.';
+    return;
+  }
+  const c = calc({ montoInvertido: cap, montoAPagar: rec, cuotas, cuotasPagadas: 0, fechaInicio: f.fechaInicio.value, fechaVencimiento: f.fechaVencimiento.value });
+  $('vista').textContent = `Interés: ${dinero(c.interes)} · Rendimiento: ${pct(c.rendPct)} · Anual: ${pct(c.rendAnual)} · Real: ${pct(c.rendReal)} · Valor de cada cuota: ${dinero(c.valorCuota)}`;
+}
+
+function abrirModal(x) {
+  const f = $('form');
+  f.reset();
+  f.elements.id.value = '';
+  $('modalTitulo').textContent = x ? 'Editar inversión' : 'Nueva inversión';
+  if (x) Object.keys(x).forEach(k => f.elements[k].value = x[k]);
+  else f.elements.fechaInicio.value = hoyISO();
+  vistaPrevia();
+  $('modal').showModal();
+}
+
+function pedirConfirmacion(texto, boton, accion) {
+  $('confirmarTexto').textContent = texto;
+  $('btnSi').textContent = boton;
+  $('btnSi').onclick = () => { accion(); $('confirmar').close(); guardar(); render(); };
+  $('confirmar').showModal();
+}
+
+$('form').elements.estado.innerHTML = ESTADOS.map(e => `<option>${e}</option>`).join('');
+$('form').addEventListener('input', vistaPrevia);
+
+$('form').addEventListener('submit', e => {
+  e.preventDefault();
+  let registro;
+  try { registro = normalizar(Object.fromEntries(new FormData(e.target))); }
+  catch (error) { alert('Revisa los datos: ' + error.message); return; }
+  const i = datos.findIndex(x => x.id === registro.id);
+  if (i >= 0) datos[i] = registro; else datos.push(registro);
+  guardar();
+  $('modal').close();
+  render();
+});
+
+$('cabecera').addEventListener('click', e => {
+  const campo = e.target.closest('[data-orden]')?.dataset.orden;
+  if (!campo) return;
+  orden = { campo, dir: orden.campo === campo ? -orden.dir : 1 };
+  render();
+});
+
+$('cuerpo').addEventListener('click', e => {
+  const { accion, id } = e.target.dataset;
+  const x = datos.find(d => d.id === id);
+  if (!x) return;
+  if (accion === 'editar') abrirModal(x);
+  if (accion === 'eliminar') pedirConfirmacion(`¿Eliminar "${x.nombre}"?`, 'Eliminar', () => datos = datos.filter(d => d.id !== id));
+});
+
+$('inflacion').addEventListener('input', e => {
+  const v = parseFloat(e.target.value);
+  inflacion = Number.isFinite(v) ? v : 0;
+  try { localStorage.setItem(CLAVE_INFLACION, String(inflacion)); } catch (_) {}
+  render();
+});
+
+$('buscar').addEventListener('input', render);
+['fDueno', 'fEntidad', 'fEstado', 'agrupar'].forEach(id => $(id).addEventListener('change', render));
+$('btnNueva').onclick = () => abrirModal();
+
+$('btnExportar').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 2)], { type: 'application/json' }));
+  a.download = 'inversiones.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+
+$('btnImportar').onclick = () => $('archivo').click();
+$('archivo').onchange = async e => {
+  const archivo = e.target.files[0];
+  e.target.value = '';
+  if (!archivo) return;
+  try {
+    const json = JSON.parse(await archivo.text());
+    if (!Array.isArray(json)) throw new Error('se esperaba una lista');
+    const ids = new Set();
+    const nuevos = json.map(normalizar).map(x => {
+      if (ids.has(x.id)) x.id = nuevoId();
+      ids.add(x.id);
+      return x;
+    });
+    pedirConfirmacion(`Se reemplazarán los datos actuales por ${nuevos.length} registros. ¿Continuar?`, 'Reemplazar', () => datos = nuevos);
+  } catch (error) {
+    alert('No se pudo importar: ' + error.message);
+  }
+};
+
+guardar();
+render();
+</script>
+</body>
+</html>
+```
