@@ -92,26 +92,6 @@
     </div>
   </section>
 
-  <section id="t-riesgo" class="hidden space-y-4">
-    <div class="panel grid gap-3 sm:grid-cols-3">
-      <label class="text-sm">Máx. % del capital en una sola entidad
-        <input id="maxPct" type="number" min="0" max="100" class="campo"></label>
-      <label class="text-sm">Cobertura del seguro de depósitos por persona y entidad ($; 0 = no avisar)
-        <input id="cobertura" type="number" min="0" class="campo"></label>
-      <p class="text-xs text-slate-500 sm:self-end">La cobertura varía según el país y el tipo de entidad. Confirma el valor vigente con tu entidad reguladora.</p>
-    </div>
-    <div id="riesgoRes" class="panel"></div>
-  </section>
-
-  <section id="t-sim" class="hidden space-y-4">
-    <div id="simForm" class="grid gap-4 md:grid-cols-2"></div>
-    <div class="panel flex flex-wrap items-end gap-3">
-      <label class="text-sm">Horizonte de comparación (meses)
-        <input id="simHorizonte" type="number" min="1" class="campo !w-40"></label>
-      <p class="text-xs text-slate-500">Al vencer se reinvierte todo lo recibido con las mismas condiciones. Los meses sobrantes no ganan interés. Usa la inflación de la barra superior.</p>
-    </div>
-    <div id="simRes" class="panel overflow-x-auto"></div>
-  </section>
 </main>
 
 <dialog id="modal" class="m-auto max-h-[95vh] w-[95%] max-w-2xl overflow-y-auto rounded-xl p-0 shadow-xl backdrop:bg-slate-900/50">
@@ -192,7 +172,7 @@ const COLUMNAS = [
   ['interes', 'Interés', 'Ganancia bruta: a recibir − capital'],
   ['interesNeto', 'Int. neto', 'Interés menos retención y comisión'],
   ['rendNeto', 'Rend. % neto', 'Ganancia neta sobre el capital durante todo el plazo'],
-  ['tea', 'TEA neta (TIR)', 'Rendimiento anual efectivo considerando fechas de cada cuota y costos'],
+  ['tea', 'T. Retorno', 'Rendimiento anual efectivo considerando fechas de cada cuota y costos'],
   ['rendReal', 'Rend. real', 'TEA neta menos la inflación estimada'],
   ['cuotas', 'Cuotas', 'Cuotas cobradas / totales'],
   ['valorCuota', 'Valor cuota', 'Monto a recibir ÷ número de cuotas'],
@@ -203,7 +183,7 @@ const COLUMNAS = [
   ['fechaVencimiento', 'Vencimiento', 'Fecha en que termina'],
   ['estado', 'Estado', 'Al día, Pendiente o Finalizada']
 ];
-const TABS = [['inversiones', 'Inversiones'], ['cobros', 'Cobros y flujo'], ['riesgo', 'Riesgo'], ['sim', 'Simulador']];
+const TABS = [['inversiones', 'Inversiones'], ['cobros', 'Cobros y flujo']];
 const MS = 864e5;
 
 const $ = id => document.getElementById(id);
@@ -232,7 +212,7 @@ function sumarMeses(s, m) {
   return aISO(d.getTime());
 }
 
-let cfg = { inflacion: 2, maxPct: 40, cobertura: 0, ultimoRespaldo: '' };
+let cfg = { inflacion: 2, ultimoRespaldo: '' };
 try {
   const g = JSON.parse(localStorage.getItem(CLAVE_CFG) || 'null');
   if (g) cfg = { ...cfg, ...g };
@@ -405,7 +385,7 @@ function descargar(obj, nombre) {
 }
 
 function exportar() {
-  descargar({ version: 3, exportado: new Date().toISOString(), config: { inflacion: cfg.inflacion, maxPct: cfg.maxPct, cobertura: cfg.cobertura }, inversiones: datos }, 'inversiones.json');
+  descargar({ version: 3, exportado: new Date().toISOString(), config: { inflacion: cfg.inflacion }, inversiones: datos }, 'inversiones.json');
   cfg.ultimoRespaldo = new Date().toISOString();
   guardarCfg();
   render();
@@ -632,78 +612,6 @@ function pintarFlujo(items, hoy) {
     <p class="mt-3 text-sm text-slate-600">Total próximos 12 meses: <b>${dinero(sumar(Object.values(tot), v => v))}</b>${despues ? ` · Después: <b>${dinero(despues)}</b>` : ''}. El mes actual incluye los cobros atrasados.</p>`;
 }
 
-function pintarRiesgo() {
-  const vig = vista.filter(o => o.x.estado !== 'Finalizada' && o.c.capPorRec > 0);
-  const total = sumar(vig, o => o.c.capPorRec);
-  if (!total) { $('riesgoRes').innerHTML = '<p class="text-sm text-slate-500">No hay capital expuesto en inversiones vigentes.</p>'; return; }
-  const por = {};
-  vig.forEach(o => {
-    const e = por[o.x.entidad || '—'] ||= { total: 0, n: 0, pers: {} };
-    e.total += o.c.capPorRec; e.n++;
-    const p = o.x.dueno || '—';
-    e.pers[p] = (e.pers[p] || 0) + o.c.capPorRec;
-  });
-  const filas = Object.entries(por).sort((a, b) => b[1].total - a[1].total).map(([ent, e]) => {
-    const p = e.total / total * 100, avisos = [];
-    if (cfg.maxPct > 0 && p > cfg.maxPct) avisos.push(`Supera el ${cfg.maxPct} % del total`);
-    if (cfg.cobertura > 0) Object.entries(e.pers).forEach(([per, v]) => { if (v > cfg.cobertura) avisos.push(`${per}: ${dinero(v)} supera la cobertura por ${dinero(v - cfg.cobertura)}`); });
-    return `<div class="py-2">
-      <div class="flex flex-wrap items-center justify-between gap-2 text-sm"><span class="font-medium">${esc(ent)} <span class="text-xs text-slate-400">${e.n} inversión(es)</span></span><span>${dinero(e.total)} · <b>${pct(p)}</b></span></div>
-      <div class="mt-1 h-3 rounded bg-slate-200"><div class="h-3 rounded ${avisos.length ? 'bg-red-500' : 'bg-indigo-500'}" style="width:${Math.min(100, p)}%"></div></div>
-      ${avisos.map(a => `<p class="mt-1 text-xs font-medium text-red-600">⚠ ${esc(a)}</p>`).join('')}
-    </div>`;
-  }).join('');
-  $('riesgoRes').innerHTML = `<h2 class="font-semibold">Concentración del capital por recuperar</h2>
-    <p class="mb-2 text-xs text-slate-500">Total expuesto: ${dinero(total)} (según filtros). Mide el capital que aún no te ha vuelto.</p>
-    <div class="divide-y">${filas}</div>`;
-}
-
-/* ---------- Simulador ---------- */
-const sim = {
-  a: { nombre: 'Depósito 12 meses', capital: 5000, tasa: 5.4, plazo: 12, cuotas: 1, comision: 0, retencion: 0 },
-  b: { nombre: 'Depósito 6 meses renovable', capital: 5000, tasa: 5, plazo: 6, cuotas: 1, comision: 0, retencion: 0 },
-  horizonte: 12
-};
-const CAMPOS_SIM = [['nombre', 'Nombre'], ['capital', 'Capital ($)'], ['tasa', 'Tasa anual (%)'], ['plazo', 'Plazo (meses)'], ['cuotas', 'Cuotas'], ['comision', 'Comisión ($)'], ['retencion', 'Retención s/ interés (%)']];
-
-function resultadoSim(o, horizonte) {
-  const capital = +o.capital, tasa = +o.tasa, plazo = Math.round(+o.plazo), cuotas = Math.min(360, Math.round(+o.cuotas));
-  if (!(capital > 0) || !(tasa >= 0) || !(plazo >= 1) || !(cuotas >= 1) || !(horizonte >= 1)) return null;
-  const hoy = hoyISO(), venc = sumarMeses(hoy, plazo);
-  const interes = capital * tasa / 100 * plazo / 12;
-  const x = { montoInvertido: capital, montoAPagar: capital + interes, comision: +o.comision || 0, retencion: Math.min(100, +o.retencion || 0), penalidad: 0, cuotas, fechaInicio: hoy, fechaVencimiento: venc, pagos: generarPagos(hoy, venc, cuotas), estado: 'Al día' };
-  const c = calc(x);
-  const ciclos = Math.floor(horizonte / plazo);
-  const valor = capital * Math.pow(1 + c.interesNeto / capital, ciclos);
-  return { x, c, ciclos, valor, ganancia: valor - capital };
-}
-
-function pintarSim() {
-  const h = +sim.horizonte;
-  const ra = resultadoSim(sim.a, h), rb = resultadoSim(sim.b, h);
-  if (!ra || !rb) { $('simRes').innerHTML = '<p class="text-sm text-slate-500">Completa capital, tasa, plazo y cuotas de ambas opciones y el horizonte.</p>'; return; }
-  const mejor = Math.abs(ra.valor - rb.valor) < 0.005 ? '' : (ra.valor > rb.valor ? 'a' : 'b');
-  const filas = [
-    ['Interés bruto', r => dinero(r.c.interes)],
-    ['Retención + comisión', r => dinero(r.c.retMonto + r.x.comision)],
-    ['Interés neto', r => dinero(r.c.interesNeto)],
-    ['Monto neto recibido al vencer', r => dinero(r.x.montoInvertido + r.c.interesNeto)],
-    ['Rendimiento neto del plazo', r => pct(r.c.rendNeto)],
-    ['TEA neta (TIR)', r => pct(r.c.tea)],
-    ['Rendimiento real', r => pct(r.c.rendReal)],
-    ['Ciclos completos en el horizonte', r => r.ciclos],
-    ['Valor al horizonte', r => `<b>${dinero(r.valor)}</b>`],
-    ['Ganancia neta al horizonte', r => dinero(r.ganancia)]
-  ];
-  $('simRes').innerHTML = `<table class="w-full text-left text-sm">
-    <thead class="text-xs uppercase text-slate-500"><tr><th class="py-1"></th>
-      <th>${esc(sim.a.nombre)} ${mejor === 'a' ? '<span class="rounded bg-emerald-100 px-1 text-emerald-800">Mejor</span>' : ''}</th>
-      <th>${esc(sim.b.nombre)} ${mejor === 'b' ? '<span class="rounded bg-emerald-100 px-1 text-emerald-800">Mejor</span>' : ''}</th></tr></thead>
-    <tbody class="divide-y">${filas.map(([t, f]) => `<tr><td class="py-2 pr-4 text-slate-600">${t}</td><td class="pr-4">${f(ra)}</td><td>${f(rb)}</td></tr>`).join('')}</tbody></table>
-    ${(!ra.ciclos || !rb.ciclos) ? '<p class="mt-2 text-xs text-amber-700">Una opción no completa ningún ciclo en el horizonte: su valor es solo el capital, sin interés.</p>' : ''}
-    <p class="mt-2 text-xs text-slate-500">Interés simple sobre la tasa anual indicada. Simulación orientativa; las condiciones reales las define tu entidad.</p>`;
-}
-
 /* ---------- Render principal ---------- */
 function mostrarTab() {
   $('tabs').innerHTML = TABS.map(([k, t]) => `<button class="whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium ${k === tab ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-800'}" data-accion="tab" data-valor="${k}">${t}</button>`).join('');
@@ -716,7 +624,7 @@ function render() {
   llenarFiltro('fEntidad', 'Entidad', unicos('entidad'));
   llenarFiltro('fEstado', 'Estado', ESTADOS);
   analizar();
-  pintarAlertas(); pintarKpis(); pintarTabla(); pintarCobros(); pintarRiesgo(); pintarSim();
+  pintarAlertas(); pintarKpis(); pintarTabla(); pintarCobros();
   mostrarTab();
 }
 
@@ -778,8 +686,6 @@ function pintarRespaldos() {
 
 function sincronizarCfgInputs() {
   $('inflacion').value = cfg.inflacion;
-  $('maxPct').value = cfg.maxPct;
-  $('cobertura').value = cfg.cobertura;
 }
 
 /* ---------- Eventos ---------- */
@@ -856,21 +762,6 @@ $('inflacion').addEventListener('input', e => {
   cfg.inflacion = Number.isFinite(v) ? v : 0;
   guardarCfg(); render();
 });
-$('maxPct').addEventListener('input', e => { cfg.maxPct = parseFloat(e.target.value) || 0; guardarCfg(); pintarRiesgo(); });
-$('cobertura').addEventListener('input', e => { cfg.cobertura = parseFloat(e.target.value) || 0; guardarCfg(); pintarRiesgo(); });
-
-$('simForm').innerHTML = ['a', 'b'].map(op => `<div class="panel"><h3 class="mb-2 font-semibold">Opción ${op.toUpperCase()}</h3>
-  <div class="grid grid-cols-2 gap-2">${CAMPOS_SIM.map(([k, t]) => `<label class="text-xs ${k === 'nombre' ? 'col-span-2' : ''}">${t}
-    <input class="campo" data-op="${op}" data-k="${k}" ${k === 'nombre' ? 'type="text"' : 'type="number" step="any" min="0"'} value="${esc(sim[op][k])}"></label>`).join('')}</div></div>`).join('');
-$('simForm').addEventListener('input', e => {
-  const { op, k } = e.target.dataset;
-  if (!op) return;
-  sim[op][k] = e.target.value;
-  pintarSim();
-});
-$('simHorizonte').value = sim.horizonte;
-$('simHorizonte').addEventListener('input', e => { sim.horizonte = e.target.value; pintarSim(); });
-
 $('buscar').addEventListener('input', render);
 ['fDueno', 'fEntidad', 'fEstado', 'agrupar'].forEach(id => $(id).addEventListener('change', render));
 $('btnNueva').onclick = () => abrirModal();
@@ -895,7 +786,7 @@ $('archivo').onchange = async e => {
       respaldar('Antes de importar');
       datos = nuevos;
       if (conf) {
-        ['inflacion', 'maxPct', 'cobertura'].forEach(k => { if (conf[k] !== null && conf[k] !== undefined && Number.isFinite(+conf[k])) cfg[k] = +conf[k]; });
+        if (conf.inflacion !== null && conf.inflacion !== undefined && Number.isFinite(+conf.inflacion)) cfg.inflacion = +conf.inflacion;
         guardarCfg(); sincronizarCfgInputs();
       }
     });
