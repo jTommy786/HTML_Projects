@@ -3,143 +3,176 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Generador de personas de prueba</title>
-<style>
-  :root { color-scheme: light dark; --bg:#f5f7fa; --fg:#172033; --panel:#fff; --line:#d5dce6; --accent:#14539a; --on:#fff; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg:#101722; --fg:#e7edf5; --panel:#18212f; --line:#2e3b4e; --accent:#8fc0f5; --on:#101722; }
-  }
-  body { margin:0 auto; max-width:960px; padding:24px 16px; background:var(--bg); color:var(--fg); font:15px/1.5 system-ui,sans-serif; }
-  .controles { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
-  input, button { font:inherit; padding:7px 12px; border-radius:6px; border:1px solid var(--line); background:var(--panel); color:var(--fg); }
-  input { width:6em; }
-  button { background:var(--accent); color:var(--on); cursor:pointer; }
-  button:disabled { opacity:.5; cursor:wait; }
-  .tabla { overflow-x:auto; background:var(--panel); border:1px solid var(--line); border-radius:8px; }
-  table { width:100%; border-collapse:collapse; }
-  th, td { padding:8px 12px; text-align:left; border-bottom:1px solid var(--line); white-space:nowrap; }
-  td:nth-child(2) { font-variant-numeric:tabular-nums; }
-</style>
+<title>Personas ficticias</title>
+<link href="styles.css" rel="stylesheet" type="text/css">
 </head>
 <body>
-<h1>Personas de prueba</h1>
-<p>Datos ficticios. Las cédulas cumplen el módulo 10, pero podrían coincidir con la de una persona real: úsalas solo en entornos de prueba.</p>
+<h1>Personas ficticias</h1>
+<p>Solo para pruebas: una cédula generada podría coincidir con la de una persona real.</p>
 <div class="controles">
-  <label>Cantidad <input id="cantidad" type="number" min="1" max="5000" value="10"></label>
+  <label>Lote
+    <select id="lote"><option>1</option><option>5</option><option selected>10</option><option>20</option></select>
+  </label>
   <button id="generar">Generar</button>
-  <button id="exportar" disabled>Exportar JSON</button>
+  <button id="limpiar">Limpiar tabla</button>
+  <button id="json">Exportar JSON</button>
+  <button id="csv">Exportar CSV</button>
+  <label><input type="checkbox" id="persistir"> Recordar en este navegador</label>
 </div>
 <p id="estado" role="status"></p>
+<p>En la tabla: <strong id="visibles">0</strong>. Cédulas únicas emitidas: <strong id="unicas">0</strong>.</p>
 <div class="tabla">
   <table>
-    <thead><tr><th>#</th><th>Cédula</th><th>Primer nombre</th><th>Segundo nombre</th><th>Primer apellido</th><th>Segundo apellido</th></tr></thead>
+    <thead><tr><th>Cédula</th><th>Primer nombre</th><th>Segundo nombre</th><th>Primer apellido</th><th>Segundo apellido</th></tr></thead>
     <tbody id="filas"></tbody>
   </table>
 </div>
 
 <script>
+const CLAVE = 'personas-ficticias-v1';
 const NOMBRES = {
   female: ['María', 'Ana', 'Lucía', 'Gabriela', 'Daniela', 'Verónica', 'Paola', 'Carmen', 'Andrea', 'Fernanda'],
   male: ['José', 'Luis', 'Carlos', 'Andrés', 'Diego', 'Javier', 'Santiago', 'Mateo', 'Fernando', 'Pablo']
 };
 const APELLIDOS = ['Andrade', 'Benítez', 'Cevallos', 'Chiriboga', 'Espinoza', 'Guamán', 'Jaramillo', 'Morales', 'Paredes', 'Quishpe', 'Salazar', 'Toapanta', 'Vásconez', 'Zambrano'];
-const MAX = 5000; // tope por petición de RandomUser
+const CAMPOS = ['cedula', 'primerNombre', 'segundoNombre', 'primerApellido', 'segundoApellido'];
 
 const $ = id => document.getElementById(id);
 const azar = n => Math.floor(Math.random() * n);
 const elegir = lista => lista[azar(lista.length)];
-const elegirOtro = (lista, usado) => elegir(lista.filter(x => x !== usado));
-// Separa palabras, manteniendo partículas unidas: "de la Cruz", "del Carmen"
-const partes = (texto = '') => texto.match(/(?:(?:de|del|la|las|los)\s+)*\S+/gi) ?? [];
+const otro = (lista, usado) => elegir(lista.filter(x => x !== usado));
+const partes = (t = '') => t.match(/(?:(?:de|del|la|las|los)\s+)*\S+/gi) ?? [];
+const esperar = ms => new Promise(r => setTimeout(r, ms));
 
-// Módulo 10: coeficientes 2,1,2,1... sobre los 9 primeros dígitos
-function digitoVerificador(base) {
-  const suma = [...base].reduce((acc, d, i) => {
-    const p = Number(d) * (i % 2 === 0 ? 2 : 1);
-    return acc + (p > 9 ? p - 9 : p);
-  }, 0);
-  return (10 - (suma % 10)) % 10;
-}
+let personas = [];
+let usadas = new Set();
+let ocupado = false;
 
-function crearCedula(usadas) {
+function crearCedula() {
   let cedula;
   do {
-    // "17" + tercer dígito 0-5 (persona natural) + 6 dígitos + verificador
     const base = '17' + azar(6) + String(azar(1_000_000)).padStart(6, '0');
-    cedula = base + digitoVerificador(base);
+    const suma = [...base].reduce((s, d, i) => {
+      const p = d * (i % 2 ? 1 : 2);
+      return s + (p > 9 ? p - 9 : p);
+    }, 0);
+    cedula = base + ((10 - (suma % 10)) % 10);
   } while (usadas.has(cedula));
   usadas.add(cedula);
   return cedula;
 }
 
+// 3 intentos con espera creciente (1 s y 2 s)
 async function pedirNombres(n) {
   const url = `https://randomuser.me/api/?results=${n}&nat=es,mx&inc=name,gender&noinfo`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const { results } = await res.json();
-  if (!Array.isArray(results) || !results.length) throw new Error('respuesta vacía');
-  return results;
+  for (let intento = 1; intento <= 3; intento++) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const { results } = await res.json();
+      if (!results?.length) throw new Error('respuesta vacía');
+      return results;
+    } catch (e) {
+      if (intento === 3) throw e;
+      $('estado').textContent = `Fallo de red. Reintento ${intento} de 2…`;
+      await esperar(intento * 1000);
+    }
+  }
 }
 
-function crearPersona(usuario, usadas) {
-  const genero = usuario?.gender in NOMBRES ? usuario.gender : elegir(['female', 'male']);
-  const [n1 = elegir(NOMBRES[genero]), ...restoN] = partes(usuario?.name?.first);
-  const [a1 = elegir(APELLIDOS), ...restoA] = partes(usuario?.name?.last);
+function crearPersona(u) {
+  const genero = u?.gender in NOMBRES ? u.gender : elegir(['female', 'male']);
+  const [n1 = elegir(NOMBRES[genero]), ...n2] = partes(u?.name?.first);
+  const [a1 = elegir(APELLIDOS), ...a2] = partes(u?.name?.last);
   return {
-    cedula: crearCedula(usadas),
+    cedula: crearCedula(),
     primerNombre: n1,
-    segundoNombre: restoN.join(' ') || elegirOtro(NOMBRES[genero], n1),
+    segundoNombre: n2.join(' ') || otro(NOMBRES[genero], n1),
     primerApellido: a1,
-    segundoApellido: restoA.join(' ') || elegirOtro(APELLIDOS, a1)
+    segundoApellido: a2.join(' ') || otro(APELLIDOS, a1)
   };
 }
 
-let personas = [];
-
 function pintar() {
-  const filas = personas.map((p, i) => {
+  $('filas').replaceChildren(...personas.map(p => {
     const tr = document.createElement('tr');
-    for (const valor of [i + 1, ...Object.values(p)]) {
-      tr.insertCell().textContent = valor; // textContent evita inyectar HTML
-    }
+    for (const campo of CAMPOS) tr.insertCell().textContent = p[campo];
     return tr;
-  });
-  $('filas').replaceChildren(...filas);
+  }));
+  $('visibles').textContent = personas.length;
+  $('unicas').textContent = usadas.size;
+  $('generar').disabled = ocupado;
+  $('limpiar').disabled = $('json').disabled = $('csv').disabled = ocupado || !personas.length;
+}
+
+function guardar() {
+  try {
+    if ($('persistir').checked) {
+      localStorage.setItem(CLAVE, JSON.stringify({ personas, usadas: [...usadas] }));
+    } else {
+      localStorage.removeItem(CLAVE);
+    }
+  } catch {
+    $('estado').textContent = 'No se pudo usar el almacenamiento del navegador.';
+  }
+}
+
+function cargar() {
+  try {
+    const datos = JSON.parse(localStorage.getItem(CLAVE));
+    if (!datos) return;
+    personas = datos.personas;
+    usadas = new Set(datos.usadas);
+    $('persistir').checked = true;
+  } catch {
+    $('estado').textContent = 'No se pudo leer el historial guardado.';
+  }
 }
 
 async function generar() {
-  const n = Math.min(MAX, Math.max(1, Math.trunc(Number($('cantidad').value)) || 10));
-  $('cantidad').value = n;
-  $('generar').disabled = $('exportar').disabled = true;
-  $('estado').textContent = 'Generando…';
-
+  ocupado = true;
+  pintar();
+  $('estado').textContent = 'Cargando…';
+  const n = Number($('lote').value);
   let usuarios = [];
-  let aviso = 'Nombres base de RandomUser, completados con listas locales.';
+  let mensaje = 'Lote generado con nombres de RandomUser y respaldo local.';
   try {
     usuarios = await pedirNombres(n);
   } catch (e) {
-    aviso = `API no disponible (${e.message}). Se usaron solo las listas locales.`;
+    mensaje = `API no disponible tras 3 intentos (${e.message}). Lote generado con el catálogo local.`;
   }
-
-  const usadas = new Set();
-  personas = Array.from({ length: n }, (_, i) => crearPersona(usuarios[i], usadas));
+  personas.push(...Array.from({ length: n }, (_, i) => crearPersona(usuarios[i])));
+  ocupado = false;
+  $('estado').textContent = mensaje;
+  guardar();
   pintar();
-  $('estado').textContent = `${n} registros. ${aviso}`;
-  $('generar').disabled = $('exportar').disabled = false;
 }
 
-function exportar() {
-  const blob = new Blob([JSON.stringify(personas, null, 2)], { type: 'application/json' });
+function descargar(nombre, contenido, tipo) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'personas.json';
+  a.href = URL.createObjectURL(new Blob([contenido], { type: tipo }));
+  a.download = nombre;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-$('generar').addEventListener('click', generar);
-$('exportar').addEventListener('click', exportar);
-generar();
+$('generar').onclick = generar;
+$('limpiar').onclick = () => {
+  personas = []; // las cédulas emitidas se conservan para no repetirlas
+  $('estado').textContent = 'Tabla vacía.';
+  guardar();
+  pintar();
+};
+$('json').onclick = () => descargar('personas.json', JSON.stringify(personas, null, 2), 'application/json');
+$('csv').onclick = () => {
+  const celda = v => `"${String(v).replace(/^[=+\-@]/, "'$&").replaceAll('"', '""')}"`;
+  const lineas = [CAMPOS, ...personas.map(p => CAMPOS.map(c => p[c]))].map(f => f.map(celda).join(','));
+  descargar('personas.csv', '\uFEFF' + lineas.join('\r\n'), 'text/csv;charset=utf-8'); // BOM: tildes en Excel
+};
+$('persistir').onchange = guardar;
+
+cargar();
+pintar();
 </script>
 </body>
 </html>
