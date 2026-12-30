@@ -20,21 +20,6 @@
     <div id="kpis" class="grid grid-cols-2 gap-3 lg:grid-cols-4"></div>
   </header>
 
-  <details class="rounded-xl bg-white p-3 text-sm shadow-sm">
-    <summary class="cursor-pointer font-semibold text-indigo-700">¿Cómo funciona esto? Guía rápida de conceptos</summary>
-    <div class="mt-3 grid gap-3 text-slate-600 md:grid-cols-2">
-      <p><b>Capital:</b> el dinero que pones al inicio. <b>Monto a recibir:</b> lo que te devolverán en total (capital + ganancia).</p>
-      <p><b>Interés:</b> la ganancia bruta (a recibir − capital). <b>Interés neto:</b> el interés menos la retención (impuesto sobre el interés) y la comisión.</p>
-      <p><b>Cuotas:</b> cada cuota tiene una fecha real. En el botón <i>Cuotas</i> de cada fila marcas cuáles ya cobraste; la app avisa si alguna está atrasada.</p>
-      <p><b>Capital recuperado / por recuperar:</b> el capital se reparte en partes iguales entre las cuotas, así que cada cuota cobrada recupera una parte.</p>
-      <p><b>TEA neta (TIR):</b> el rendimiento anual efectivo que tiene en cuenta <i>cuándo</i> recibes cada pago y los costos. Es la cifra correcta para comparar un depósito a plazo contra una inversión con cuotas.</p>
-      <p><b>Rendimiento real:</b> la TEA neta menos la inflación estimada. Si es negativo, pierdes poder de compra.</p>
-      <p><b>Penalidad:</b> porcentaje del capital que pierdes si retiras antes de tiempo (se muestra en el detalle de cuotas).</p>
-      <p><b>Reinversión:</b> al terminar una inversión, decide si reinviertes (se crea una nueva con el dinero recibido) o retiras.</p>
-      <p class="text-xs text-slate-400 md:col-span-2">Los cálculos son estimaciones para tu control personal; no constituyen asesoría financiera.</p>
-    </div>
-  </details>
-
   <section class="panel grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
     <input id="buscar" type="search" class="campo lg:col-span-2" placeholder="Buscar..." aria-label="Buscar">
     <select id="fDueno" class="campo" aria-label="Filtrar por dueño"></select>
@@ -158,6 +143,8 @@
   </div>
 </dialog>
 
+/* Cabecera de Tablas */
+
 <script>
 const CLAVES = ['inversiones_v3', 'inversiones_v2', 'inversiones_v1'];
 const CLAVE = CLAVES[0], CLAVE_CFG = 'inversiones_config', CLAVE_SNAP = 'inversiones_respaldos', CLAVE_INFL_ANT = 'inversiones_inflacion';
@@ -168,12 +155,7 @@ const COLUMNAS = [
   ['dueno', 'Dueño', 'Persona a cuyo nombre está'],
   ['entidad', 'Entidad', 'Banco, cooperativa o persona que recibe el dinero'],
   ['montoInvertido', 'Capital', 'Dinero que pusiste al inicio'],
-  ['montoAPagar', 'A recibir', 'Total que te devolverán (capital + interés)'],
-  ['interes', 'Interés', 'Ganancia bruta: a recibir − capital'],
-  ['interesNeto', 'Int. neto', 'Interés menos retención y comisión'],
-  ['rendNeto', 'Rend. % neto', 'Ganancia neta sobre el capital durante todo el plazo'],
-  ['tea', 'T. Retorno', 'Rendimiento anual efectivo considerando fechas de cada cuota y costos'],
-  ['rendReal', 'Rend. real', 'TEA neta menos la inflación estimada'],
+
   ['cuotas', 'Cuotas', 'Cuotas cobradas / totales'],
   ['valorCuota', 'Valor cuota', 'Monto a recibir ÷ número de cuotas'],
   ['proximo', 'Próx. cobro', 'Fecha de la próxima cuota sin cobrar'],
@@ -480,6 +462,8 @@ function pintarKpis() {
     </div>`).join('');
 }
 
+/*Contenido de tablas*/
+
 function fila({ x, c }) {
   const hoy = hoyISO();
   const avance = Math.round(c.cobradas / x.cuotas * 100);
@@ -494,12 +478,7 @@ function fila({ x, c }) {
     <td class="px-3 py-2">${esc(x.dueno)}</td>
     <td class="px-3 py-2">${esc(x.entidad)}</td>
     <td class="whitespace-nowrap px-3 py-2">${dinero(x.montoInvertido)}</td>
-    <td class="whitespace-nowrap px-3 py-2">${dinero(x.montoAPagar)}</td>
-    <td class="whitespace-nowrap px-3 py-2">${dinero(c.interes)}</td>
-    <td class="whitespace-nowrap px-3 py-2">${dinero(c.interesNeto)}</td>
-    <td class="whitespace-nowrap px-3 py-2">${pct(c.rendNeto)}</td>
-    <td class="whitespace-nowrap px-3 py-2">${pct(c.tea)}</td>
-    <td class="whitespace-nowrap px-3 py-2 font-medium ${real}">${pct(c.rendReal)}</td>
+
     <td class="whitespace-nowrap px-3 py-2">
       <div>${c.cobradas}/${x.cuotas}</div>
       <div class="mt-1 h-1.5 w-16 rounded bg-slate-200"><div class="h-1.5 rounded bg-indigo-500" style="width:${avance}%"></div></div>
