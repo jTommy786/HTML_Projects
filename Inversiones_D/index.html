@@ -7,9 +7,17 @@
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <style type="text/tailwindcss">
   .campo { @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500; }
-  .btn { @apply rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50; }
-  .btn-pri { @apply rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700; }
+  .btn { @apply rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium; }
+  .btn-pri { @apply rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white; }
   .panel { @apply rounded-xl bg-white p-4 shadow-sm; }
+</style>
+<style>
+  .tabla-scroll { overflow-x: scroll; overflow-y: auto; max-height: 70vh; }
+  .tabla-scroll thead { position: sticky; top: 0; background: #f8fafc; }
+  .tabla-scroll::-webkit-scrollbar { -webkit-appearance: none; width: 10px; height: 14px; }
+  .tabla-scroll::-webkit-scrollbar-track { background: #e2e8f0; }
+  .tabla-scroll::-webkit-scrollbar-thumb { background: #64748b; border-radius: 7px; border: 2px solid #e2e8f0; }
+  @supports not selector(::-webkit-scrollbar) { .tabla-scroll { scrollbar-color: #64748b #e2e8f0; } }
 </style>
 </head>
 <body class="min-h-screen bg-slate-100 text-slate-800">
@@ -41,7 +49,7 @@
 
   <p id="aviso" role="status" class="hidden rounded-lg bg-amber-100 p-3 text-sm text-amber-900"></p>
 
-  <section id="t-inversiones" class="overflow-x-auto rounded-xl bg-white shadow-sm">
+  <section id="t-inversiones" class="tabla-scroll rounded-xl bg-white shadow-sm">
     <table class="w-full text-left text-sm">
       <thead id="cabecera" class="border-b bg-slate-50 text-xs uppercase text-slate-500"></thead>
       <tbody id="cuerpo" class="divide-y divide-slate-100"></tbody>
@@ -54,9 +62,6 @@
   <form id="form" class="grid gap-3 p-5 sm:grid-cols-2">
     <h2 id="modalTitulo" class="text-lg font-semibold sm:col-span-2"></h2>
     <input type="hidden" name="id">
-    <input type="hidden" name="origenId">
-    <input type="hidden" name="destino">
-    <label class="text-sm">Nombre<input name="nombre" class="campo" required></label>
     <label class="text-sm">Entidad<input name="entidad" class="campo" required></label>
     <label class="text-sm">Estado<select name="estado" class="campo"></select></label>
     <label class="text-sm">Capital invertido<input name="montoInvertido" type="number" min="0" step="0.01" class="campo" required></label>
@@ -106,7 +111,7 @@
   <p id="confirmarTexto" class="mb-4"></p>
   <div class="flex justify-end gap-2">
     <button class="btn" onclick="confirmar.close()">Cancelar</button>
-    <button id="btnSi" class="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"></button>
+    <button id="btnSi" class="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white"></button>
   </div>
 </dialog>
 
@@ -116,7 +121,6 @@ const CLAVE = CLAVES[0], CLAVE_SNAP = 'inversiones_respaldos';
 const ESTADOS = ['Al día', 'Pendiente', 'Finalizada'];
 const COLORES = { 'Al día': 'bg-emerald-100 text-emerald-800', 'Pendiente': 'bg-amber-100 text-amber-800', 'Finalizada': 'bg-slate-200 text-slate-700' };
 const COLUMNAS = [
-  ['nombre', 'Nombre', 'Nombre de la inversión'],
   ['entidad', 'Entidad', 'Banco, cooperativa o persona que recibe el dinero'],
   ['montoInvertido', 'Capital', 'Dinero que pusiste al inicio'],
   ['interes', 'Interés (%)', 'Porcentaje del capital que ganas en todo el plazo'],
@@ -180,7 +184,7 @@ function normalizar(x) {
     return n;
   };
   const fecha = v => esFecha(v) ? v : '';
-  if (!x || !texto(x.nombre)) throw new Error('registro sin nombre');
+  if (!x || typeof x !== 'object') throw new Error('registro no válido');
   const cuotas = nCuotas(x.cuotas);
   const estado = ESTADOS.includes(x.estado) ? x.estado : 'Pendiente';
   const ini = fecha(x.fechaInicio), ven = fecha(x.fechaVencimiento);
@@ -199,7 +203,6 @@ function normalizar(x) {
     : (Number(x.montoAPagar) > capital && capital > 0 ? (x.montoAPagar - capital) / capital * 100 : 0);
   return {
     id: texto(x.id) || nuevoId(),
-    nombre: texto(x.nombre),
     entidad: texto(x.entidad),
     montoInvertido: capital,
     interes,
@@ -207,9 +210,7 @@ function normalizar(x) {
     fechaVencimiento: ven,
     cuotas,
     pagos,
-    estado,
-    destino: ['Reinvertido', 'Retirado'].includes(x.destino) ? x.destino : '',
-    origenId: texto(x.origenId)
+    estado
   };
 }
 
@@ -235,18 +236,18 @@ function sincronizarEstado(x) {
 }
 
 /* ---------- Datos, persistencia y respaldos ---------- */
-function ejemplo(nombre, entidad, cap, interes, mIni, mVen, cuotas, cobradas, estado) {
+function ejemplo(entidad, cap, interes, mIni, mVen, cuotas, cobradas, estado) {
   const hoy = hoyISO(), ini = sumarMeses(hoy, mIni), ven = sumarMeses(hoy, mVen);
   const pagos = generarPagos(ini, ven, cuotas).map((p, i) => ({ fecha: p.fecha, cobrada: i < cobradas ? p.fecha : '' }));
-  return normalizar({ id: nuevoId(), nombre, entidad, montoInvertido: cap, interes, fechaInicio: ini, fechaVencimiento: ven, cuotas, pagos, estado });
+  return normalizar({ id: nuevoId(), entidad, montoInvertido: cap, interes, fechaInicio: ini, fechaVencimiento: ven, cuotas, pagos, estado });
 }
 function ejemplos() {
   return [
-    ejemplo('Depósito a plazo', 'Banco Pichincha', 20000, 15, -3, 9, 1, 0, 'Al día'),
-    ejemplo('Póliza acumulativa', 'Produbanco', 3000, 7, -5, 1, 6, 3, 'Pendiente'),
-    ejemplo('Fondo de inversión', 'Banco Guayaquil', 2500, 8, -6, 6, 12, 6, 'Al día'),
-    ejemplo('Préstamo privado', 'Cooperativa JEP', 1500, 12, -7, -1, 6, 6, 'Finalizada'),
-    ejemplo('Certificado de depósito', 'Banco Pichincha', 4000, 9, -4, 8, 12, 4, 'Al día')
+    ejemplo('Banco Pichincha', 20000, 15, -3, 9, 1, 0, 'Al día'),
+    ejemplo('Produbanco', 3000, 7, -5, 1, 6, 3, 'Pendiente'),
+    ejemplo('Banco Guayaquil', 2500, 8, -6, 6, 12, 6, 'Al día'),
+    ejemplo('Cooperativa JEP', 1500, 12, -7, -1, 6, 6, 'Finalizada'),
+    ejemplo('Banco Pichincha', 4000, 9, -4, 8, 12, 4, 'Al día')
   ];
 }
 
@@ -309,7 +310,7 @@ function analizar() {
   vista = todo.filter(({ x }) =>
     (!$('fEntidad').value || x.entidad === $('fEntidad').value) &&
     (!$('fEstado').value || x.estado === $('fEstado').value) &&
-    plano([x.nombre, x.entidad, x.estado, x.montoInvertido, x.fechaInicio, x.fechaVencimiento].join(' ')).includes(q)
+    plano([x.entidad, x.estado, x.montoInvertido, x.fechaInicio, x.fechaVencimiento].join(' ')).includes(q)
   ).sort((a, b) => {
     let va = valorOrden(a, orden.campo), vb = valorOrden(b, orden.campo);
     if (va === null) va = -Infinity;
@@ -346,10 +347,8 @@ function pintarKpis() {
 function fila({ x, c }) {
   const hoy = hoyISO();
   const avance = Math.round(c.cobradas / x.cuotas * 100);
-  const reinv = !x.destino && c.cobradas === x.cuotas;
   const id = esc(x.id);
-  return `<tr class="hover:bg-slate-50">
-    <td class="px-3 py-2"><div class="font-medium">${esc(x.nombre)}</div></td>
+  return `<tr class="">
     <td class="px-3 py-2">${esc(x.entidad)}</td>
     <td class="whitespace-nowrap px-3 py-2">${dinero(x.montoInvertido)}</td>
     <td class="whitespace-nowrap px-3 py-2">${pct(x.interes)}</td>
@@ -367,17 +366,16 @@ function fila({ x, c }) {
     <td class="whitespace-nowrap px-3 py-2">${fechaCorta(x.fechaVencimiento)}</td>
     <td class="px-3 py-2"><span class="whitespace-nowrap rounded-full px-2 py-1 text-xs ${COLORES[x.estado]}">${x.estado}</span></td>
     <td class="whitespace-nowrap px-3 py-2">
-      <button class="text-slate-700 hover:underline" data-accion="cuotas" data-id="${id}">Cuotas</button>
-      <button class="ml-2 text-indigo-600 hover:underline" data-accion="editar" data-id="${id}">Editar</button>
-      ${reinv ? `<button class="ml-2 text-violet-600 hover:underline" data-accion="reinvertir" data-id="${id}">Reinvertir</button>` : ''}
-      <button class="ml-2 text-red-600 hover:underline" data-accion="eliminar" data-id="${id}">Eliminar</button>
+      <button class="text-slate-700" data-accion="cuotas" data-id="${id}">Cuotas</button>
+      <button class="ml-2 text-indigo-600" data-accion="editar" data-id="${id}">Editar</button>
+      <button class="ml-2 text-red-600" data-accion="eliminar" data-id="${id}">Eliminar</button>
     </td>
   </tr>`;
 }
 
 function pintarTabla() {
   $('cabecera').innerHTML = '<tr>' + COLUMNAS.map(([c, t, ayuda]) => `
-    <th class="px-3 py-3" title="${esc(ayuda)}" aria-sort="${orden.campo === c ? (orden.dir > 0 ? 'ascending' : 'descending') : 'none'}">
+    <th class="px-3 py-3" aria-sort="${orden.campo === c ? (orden.dir > 0 ? 'ascending' : 'descending') : 'none'}">
       <button class="whitespace-nowrap text-left font-semibold uppercase" data-orden="${c}">${t} ${orden.campo === c ? (orden.dir > 0 ? '▲' : '▼') : ''}</button>
     </th>`).join('') + '<th class="px-3 py-3">Acciones</th></tr>';
 
@@ -389,14 +387,14 @@ function pintarTabla() {
       const cap = sumar(items, o => o.x.montoInvertido);
       const td = v => `<td class="whitespace-nowrap px-3 py-2">${v}</td>`;
       html += `<tr class="bg-indigo-50 font-semibold">
-        <td class="px-3 py-2" colspan="2">${esc(g || '—')} (${items.length})</td>
+        <td class="px-3 py-2" colspan="1">${esc(g || '—')} (${items.length})</td>
         ${td(dinero(cap))}<td colspan="4"></td>
         ${td(dinero(sumar(items, o => o.c.capRec)))}${td(dinero(sumar(items, o => o.c.capPorRec)))}${td(dinero(sumar(items, o => o.c.alFinalizar)))}
         <td colspan="4" class="px-3 py-2 text-xs text-slate-500">Subtotal</td>
       </tr>` + items.map(fila).join('');
     });
   } else html = vista.map(fila).join('');
-  $('cuerpo').innerHTML = html || '<tr><td colspan="14" class="p-6 text-center text-slate-500">No hay inversiones para mostrar.</td></tr>';
+  $('cuerpo').innerHTML = html || '<tr><td colspan="13" class="p-6 text-center text-slate-500">No hay inversiones para mostrar.</td></tr>';
 }
 
 /* ---------- Render principal ---------- */
@@ -417,10 +415,10 @@ function vistaPrevia() {
   $('vista').textContent = `Interés ${dinero(fin - cap)} · Al finalizar ${dinero(fin)} · Valor cuota ${dinero(fin / cuotas)}`;
 }
 
-function abrirModal(x, pre) {
-  const f = $('form'), src = x || pre || null;
+function abrirModal(x) {
+  const f = $('form'), src = x || null;
   f.reset();
-  $('modalTitulo').textContent = x ? 'Editar inversión' : (pre ? 'Reinvertir' : 'Nueva inversión');
+  $('modalTitulo').textContent = x ? 'Editar inversión' : 'Nueva inversión';
   if (src) Object.keys(src).forEach(k => { const el = f.elements[k]; if (el && typeof src[k] !== 'object') el.value = src[k]; });
   else f.elements.fechaInicio.value = hoyISO();
   vistaPrevia();
@@ -439,7 +437,7 @@ function pintarCuotas() {
   const x = datos.find(d => d.id === cuotasId);
   if (!x) { $('dlgCuotas').close(); return; }
   const c = calc(x), hoy = hoyISO();
-  $('cuotasTitulo').textContent = x.nombre;
+  $('cuotasTitulo').textContent = `${x.entidad} · ${dinero(x.montoInvertido)}`;
   $('cuotasResumen').textContent = `${c.cobradas}/${x.cuotas} cobradas · Capital recuperado ${dinero(c.capRec)} · Por recuperar ${dinero(c.capPorRec)}`;
   $('cuotasLista').innerHTML = x.pagos.map((p, i) => {
     const estado = p.cobrada ? `<span class="text-emerald-700">Cobrada ${fechaCorta(p.cobrada)}</span>`
@@ -480,11 +478,7 @@ document.addEventListener('click', e => {
   if (!x) return;
   if (a === 'editar') abrirModal(x);
   if (a === 'cuotas') { cuotasId = x.id; pintarCuotas(); $('dlgCuotas').showModal(); }
-  if (a === 'eliminar') pedirConfirmacion(`¿Eliminar "${x.nombre}"?`, 'Eliminar', () => { respaldar('Antes de eliminar'); datos = datos.filter(d => d.id !== id); });
-  if (a === 'reinvertir') {
-    const c = calc(x);
-    abrirModal(null, { nombre: 'Reinversión de ' + x.nombre, entidad: x.entidad, montoInvertido: c.alFinalizar, interes: x.interes, fechaInicio: hoyISO(), origenId: x.id });
-  }
+  if (a === 'eliminar') pedirConfirmacion(`¿Eliminar la inversión de ${dinero(x.montoInvertido)} en ${x.entidad}?`, 'Eliminar', () => { respaldar('Antes de eliminar'); datos = datos.filter(d => d.id !== id); });
 });
 
 $('cuotasLista').addEventListener('change', e => {
@@ -513,7 +507,6 @@ $('form').addEventListener('submit', e => {
   catch (error) { alert('Revisa los datos: ' + error.message); return; }
   const i = datos.findIndex(x => x.id === r.id);
   if (i >= 0) datos[i] = r; else datos.push(r);
-  if (r.origenId) { const o = datos.find(d => d.id === r.origenId); if (o && !o.destino) o.destino = 'Reinvertido'; }
   guardar();
   $('modal').close();
   render();
