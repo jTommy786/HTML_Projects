@@ -16,26 +16,19 @@
 <main class="mx-auto max-w-[96rem] space-y-4 p-4">
   <header class="space-y-3">
     <h1 class="text-2xl font-bold">Gestor de Inversiones</h1>
-    <div id="alertas" class="space-y-2"></div>
-    <div id="kpis" class="grid grid-cols-2 gap-3 lg:grid-cols-4"></div>
+    <div id="kpis" class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6"></div>
   </header>
 
-  <section class="panel grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
+  <section class="panel grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
     <input id="buscar" type="search" class="campo lg:col-span-2" placeholder="Buscar..." aria-label="Buscar">
-    <select id="fDueno" class="campo" aria-label="Filtrar por dueño"></select>
     <select id="fEntidad" class="campo" aria-label="Filtrar por entidad"></select>
     <select id="fEstado" class="campo" aria-label="Filtrar por estado"></select>
     <select id="agrupar" class="campo" aria-label="Agrupar por">
       <option value="">Agrupar por: Ninguno</option>
-      <option value="dueno">Agrupar por: Dueño</option>
       <option value="entidad">Agrupar por: Entidad</option>
       <option value="estado">Agrupar por: Estado</option>
     </select>
-    <div class="flex flex-wrap items-center justify-between gap-2 sm:col-span-2 lg:col-span-6">
-      <label class="flex items-center gap-2 text-sm text-slate-600">
-        Inflación anual estimada (%)
-        <input id="inflacion" type="number" step="0.1" class="campo !w-24">
-      </label>
+    <div class="flex flex-wrap items-center justify-end gap-2 sm:col-span-2 lg:col-span-5">
       <div class="flex flex-wrap gap-2">
         <button class="btn" data-accion="respaldos">Respaldos</button>
         <button class="btn" data-accion="exportar">Exportar JSON</button>
@@ -48,33 +41,11 @@
 
   <p id="aviso" role="status" class="hidden rounded-lg bg-amber-100 p-3 text-sm text-amber-900"></p>
 
-  <nav id="tabs" class="flex gap-1 overflow-x-auto border-b border-slate-300"></nav>
-
   <section id="t-inversiones" class="overflow-x-auto rounded-xl bg-white shadow-sm">
     <table class="w-full text-left text-sm">
       <thead id="cabecera" class="border-b bg-slate-50 text-xs uppercase text-slate-500"></thead>
       <tbody id="cuerpo" class="divide-y divide-slate-100"></tbody>
     </table>
-  </section>
-
-  <section id="t-cobros" class="hidden space-y-4">
-    <div class="grid gap-4 lg:grid-cols-2">
-      <div class="panel">
-        <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h2 class="font-semibold">Cobros atrasados y próximos</h2>
-          <div id="rangos" class="flex gap-1"></div>
-        </div>
-        <div id="cobrosLista"></div>
-      </div>
-      <div class="panel">
-        <h2 class="mb-2 font-semibold">¿Qué hacer con lo que vence?</h2>
-        <div id="decisiones"></div>
-      </div>
-    </div>
-    <div class="panel">
-      <h2 class="mb-2 font-semibold">Flujo de caja proyectado (próximos 12 meses, neto)</h2>
-      <div id="flujo"></div>
-    </div>
   </section>
 
 </main>
@@ -86,19 +57,15 @@
     <input type="hidden" name="origenId">
     <input type="hidden" name="destino">
     <label class="text-sm">Nombre<input name="nombre" class="campo" required></label>
-    <label class="text-sm">Dueño<input name="dueno" class="campo" required></label>
     <label class="text-sm">Entidad<input name="entidad" class="campo" required></label>
     <label class="text-sm">Estado<select name="estado" class="campo"></select></label>
     <label class="text-sm">Capital invertido<input name="montoInvertido" type="number" min="0" step="0.01" class="campo" required></label>
 
+    <label class="text-sm">Interés (% por todo el plazo)<input name="interes" type="number" min="0" step="0.01" class="campo" required></label>
     <label class="text-sm">Fecha de inicio<input name="fechaInicio" type="date" class="campo"></label>
     <label class="text-sm">Fecha de vencimiento<input name="fechaVencimiento" type="date" class="campo" required></label>
     <label class="text-sm">Número de cuotas<input name="cuotas" type="number" min="1" max="360" step="1" value="1" class="campo" required></label>
-    <label class="text-sm">Comisión pagada ($)<input name="comision" type="number" min="0" step="0.01" value="0" class="campo"></label>
-    <label class="text-sm">Retención sobre el interés (%)<input name="retencion" type="number" min="0" max="100" step="0.01" value="0" class="campo"></label>
-    <label class="text-sm">Penalidad por retiro anticipado (% del capital)<input name="penalidad" type="number" min="0" max="100" step="0.01" value="0" class="campo"></label>
     <p id="vista" class="rounded-lg bg-indigo-50 p-3 text-sm text-indigo-900 sm:col-span-2"></p>
-    <label class="text-sm sm:col-span-2">Notas<textarea name="notas" rows="2" class="campo"></textarea></label>
     <div class="flex justify-end gap-2 sm:col-span-2">
       <button type="button" class="btn" onclick="modal.close()">Cancelar</button>
       <button class="btn-pri">Guardar</button>
@@ -115,7 +82,7 @@
     <p id="cuotasResumen" class="rounded-lg bg-indigo-50 p-3 text-sm text-indigo-900"></p>
     <div class="overflow-x-auto">
       <table class="w-full text-left text-sm">
-        <thead class="text-xs uppercase text-slate-500"><tr><th class="py-1">#</th><th>Fecha prevista</th><th>Monto neto</th><th>Estado</th><th></th></tr></thead>
+        <thead class="text-xs uppercase text-slate-500"><tr><th class="py-1">#</th><th>Fecha prevista</th><th>Monto</th><th>Estado</th><th></th></tr></thead>
         <tbody id="cuotasLista"></tbody>
       </table>
     </div>
@@ -143,34 +110,30 @@
   </div>
 </dialog>
 
-/* Cabecera de Tablas */
-
 <script>
 const CLAVES = ['inversiones_v3', 'inversiones_v2', 'inversiones_v1'];
-const CLAVE = CLAVES[0], CLAVE_CFG = 'inversiones_config', CLAVE_SNAP = 'inversiones_respaldos', CLAVE_INFL_ANT = 'inversiones_inflacion';
+const CLAVE = CLAVES[0], CLAVE_SNAP = 'inversiones_respaldos';
 const ESTADOS = ['Al día', 'Pendiente', 'Finalizada'];
 const COLORES = { 'Al día': 'bg-emerald-100 text-emerald-800', 'Pendiente': 'bg-amber-100 text-amber-800', 'Finalizada': 'bg-slate-200 text-slate-700' };
 const COLUMNAS = [
   ['nombre', 'Nombre', 'Nombre de la inversión'],
-  ['dueno', 'Dueño', 'Persona a cuyo nombre está'],
   ['entidad', 'Entidad', 'Banco, cooperativa o persona que recibe el dinero'],
   ['montoInvertido', 'Capital', 'Dinero que pusiste al inicio'],
-
+  ['interes', 'Interés (%)', 'Porcentaje del capital que ganas en todo el plazo'],
   ['cuotas', 'Cuotas', 'Cuotas cobradas / totales'],
-  ['valorCuota', 'Valor cuota', 'Monto a recibir ÷ número de cuotas'],
+  ['valorCuota', 'Valor cuota', 'Al finalizar ÷ número de cuotas'],
   ['proximo', 'Próx. cobro', 'Fecha de la próxima cuota sin cobrar'],
-  ['capRec', 'Capital recuperado', 'Parte del capital que ya volvió a ti'],
-  ['capPorRec', 'Por recuperar', 'Parte del capital que aún falta recibir'],
+  ['capRec', 'Capital recuperado', 'Suma de las cuotas cobradas'],
+  ['capPorRec', 'Por recuperar', 'Al finalizar menos lo ya cobrado'],
+  ['alFinalizar', 'Al finalizar', 'Capital más interés'],
   ['fechaInicio', 'Inicio', 'Fecha en que empezó'],
   ['fechaVencimiento', 'Vencimiento', 'Fecha en que termina'],
   ['estado', 'Estado', 'Al día, Pendiente o Finalizada']
 ];
-const TABS = [['inversiones', 'Inversiones'], ['cobros', 'Cobros y flujo']];
 const MS = 864e5;
 
 const $ = id => document.getElementById(id);
 const dinero = n => new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' }).format(n);
-const dinero0 = n => new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n);
 const pct = n => n === null || n === undefined || !Number.isFinite(n) ? '—' : n.toFixed(2).replace('.', ',') + ' %';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -193,14 +156,6 @@ function sumarMeses(s, m) {
   d.setUTCDate(Math.min(dia, fin));
   return aISO(d.getTime());
 }
-
-let cfg = { inflacion: 2, ultimoRespaldo: '' };
-try {
-  const g = JSON.parse(localStorage.getItem(CLAVE_CFG) || 'null');
-  if (g) cfg = { ...cfg, ...g };
-  else { const a = parseFloat(localStorage.getItem(CLAVE_INFL_ANT)); if (Number.isFinite(a)) cfg.inflacion = a; }
-} catch (_) {}
-const guardarCfg = () => { try { localStorage.setItem(CLAVE_CFG, JSON.stringify(cfg)); } catch (_) {} };
 
 function avisar(mensaje) {
   $('aviso').textContent = mensaje;
@@ -238,65 +193,38 @@ function normalizar(x) {
     pagos = generarPagos(ini, ven, cuotas).map((p, i) => ({ fecha: p.fecha, cobrada: i < k ? (p.fecha || hoyISO()) : '' }));
   }
   if (estado === 'Finalizada') pagos.forEach(p => { if (!p.cobrada) p.cobrada = p.fecha || hoyISO(); });
+  const capital = numero(x.montoInvertido);
+  // Datos antiguos con "monto a pagar": se convierte a porcentaje
+  const interes = x.interes !== undefined && x.interes !== '' ? numero(x.interes)
+    : (Number(x.montoAPagar) > capital && capital > 0 ? (x.montoAPagar - capital) / capital * 100 : 0);
   return {
     id: texto(x.id) || nuevoId(),
     nombre: texto(x.nombre),
-    dueno: texto(x.dueno),
     entidad: texto(x.entidad),
-    montoInvertido: numero(x.montoInvertido),
-  
-    comision: numero(x.comision ?? 0),
-    retencion: Math.min(100, numero(x.retencion ?? 0)),
-    penalidad: Math.min(100, numero(x.penalidad ?? 0)),
+    montoInvertido: capital,
+    interes,
     fechaInicio: ini,
     fechaVencimiento: ven,
     cuotas,
     pagos,
     estado,
     destino: ['Reinvertido', 'Retirado'].includes(x.destino) ? x.destino : '',
-    origenId: texto(x.origenId),
-    notas: texto(x.notas)
+    origenId: texto(x.origenId)
   };
-}
-
-function xirr(flujos) {
-  if (flujos.length < 2 || !flujos.some(a => a.m < 0) || !flujos.some(a => a.m > 0)) return null;
-  const t0 = flujos[0].f;
-  const vp = r => flujos.reduce((s, a) => s + a.m / Math.pow(1 + r, (a.f - t0) / (365 * MS)), 0);
-  let lo = -0.99, hi = 10;
-  if (vp(lo) * vp(hi) > 0) return null;
-  for (let i = 0; i < 200; i++) {
-    const mid = (lo + hi) / 2;
-    if (vp(lo) * vp(mid) <= 0) hi = mid; else lo = mid;
-  }
-  return (lo + hi) / 2;
 }
 
 function calc(x) {
   const hoy = hoyISO();
-  const interes = x.montoAPagar - x.montoInvertido;
-  const retMonto = Math.max(0, interes) * x.retencion / 100;
-  const interesNeto = interes - retMonto - x.comision;
-  const valorCuota = x.montoAPagar / x.cuotas;
-  const cuotaNeta = valorCuota - retMonto / x.cuotas;
+  const alFinalizar = redondear(x.montoInvertido * (1 + x.interes / 100));
+  const valorCuota = alFinalizar / x.cuotas;
   const cobradas = x.pagos.filter(p => p.cobrada).length;
   const pend = x.pagos.filter(p => !p.cobrada);
-  let tea = null;
-  if (x.fechaInicio && x.pagos.every(p => p.fecha)) {
-    const fl = [{ f: aMs(x.fechaInicio), m: -(x.montoInvertido + x.comision) }].concat(x.pagos.map(p => ({ f: aMs(p.fecha), m: cuotaNeta })));
-    const r = xirr(fl);
-    tea = r === null ? null : r * 100;
-  }
-  const capRec = x.montoInvertido * cobradas / x.cuotas;
+  const capRec = redondear(valorCuota * cobradas);
   return {
-    interes, retMonto, interesNeto, valorCuota, cuotaNeta, cobradas, tea,
-    rendNeto: x.montoInvertido > 0 ? interesNeto / x.montoInvertido * 100 : 0,
-    rendReal: tea === null ? null : ((1 + tea / 100) / (1 + cfg.inflacion / 100) - 1) * 100,
-    capRec, capPorRec: x.montoInvertido - capRec,
+    alFinalizar, valorCuota, cobradas,
+    capRec, capPorRec: redondear(alFinalizar - capRec),
     proximo: pend[0]?.fecha || '',
-    atrasadas: x.estado === 'Finalizada' ? 0 : pend.filter(p => p.fecha && p.fecha < hoy).length,
-    porCobrar: pend.length * valorCuota,
-    penalidadMonto: x.montoInvertido * x.penalidad / 100
+    atrasadas: x.estado === 'Finalizada' ? 0 : pend.filter(p => p.fecha && p.fecha < hoy).length
   };
 }
 
@@ -307,18 +235,18 @@ function sincronizarEstado(x) {
 }
 
 /* ---------- Datos, persistencia y respaldos ---------- */
-function ejemplo(nombre, dueno, entidad, cap, rec, mIni, mVen, cuotas, cobradas, estado, notas, extra = {}) {
+function ejemplo(nombre, entidad, cap, interes, mIni, mVen, cuotas, cobradas, estado) {
   const hoy = hoyISO(), ini = sumarMeses(hoy, mIni), ven = sumarMeses(hoy, mVen);
   const pagos = generarPagos(ini, ven, cuotas).map((p, i) => ({ fecha: p.fecha, cobrada: i < cobradas ? p.fecha : '' }));
-  return normalizar({ id: nuevoId(), nombre, dueno, entidad, montoInvertido: cap, fechaInicio: ini, fechaVencimiento: ven, cuotas, pagos, estado, notas, ...extra });
+  return normalizar({ id: nuevoId(), nombre, entidad, montoInvertido: cap, interes, fechaInicio: ini, fechaVencimiento: ven, cuotas, pagos, estado });
 }
 function ejemplos() {
   return [
-    ejemplo('Depósito a plazo', 'Ana', 'Banco Pichincha', 5000, 5425, -3, 9, 1, 0, 'Al día', 'Pago único al vencimiento', { penalidad: 2 }),
-    ejemplo('Póliza acumulativa', 'Carlos', 'Produbanco', 3000, 3210, -5, 1, 6, 3, 'Pendiente', 'Una cuota atrasada: confirmar con la entidad'),
-    ejemplo('Fondo de inversión', 'Ana', 'Banco Guayaquil', 2500, 2700, -6, 6, 12, 6, 'Al día', 'Cuotas mensuales', { comision: 10 }),
-    ejemplo('Préstamo privado', 'María', 'Cooperativa JEP', 1500, 1680, -7, -1, 6, 6, 'Finalizada', 'Cobrado completo: decidir si reinvertir'),
-    ejemplo('Certificado de depósito', 'Carlos', 'Banco Pichincha', 4000, 4360, -4, 8, 12, 4, 'Al día', '', { retencion: 2 })
+    ejemplo('Depósito a plazo', 'Banco Pichincha', 20000, 15, -3, 9, 1, 0, 'Al día'),
+    ejemplo('Póliza acumulativa', 'Produbanco', 3000, 7, -5, 1, 6, 3, 'Pendiente'),
+    ejemplo('Fondo de inversión', 'Banco Guayaquil', 2500, 8, -6, 6, 12, 6, 'Al día'),
+    ejemplo('Préstamo privado', 'Cooperativa JEP', 1500, 12, -7, -1, 6, 6, 'Finalizada'),
+    ejemplo('Certificado de depósito', 'Banco Pichincha', 4000, 9, -4, 8, 12, 4, 'Al día')
   ];
 }
 
@@ -327,6 +255,8 @@ function cargar() {
   try {
     for (const k of CLAVES) { crudo = localStorage.getItem(k); if (crudo !== null) break; }
     if (crudo !== null) {
+      // Copia intacta de los datos anteriores a este cambio
+      try { if (!localStorage.getItem('inversiones_antes_del_cambio')) localStorage.setItem('inversiones_antes_del_cambio', crudo); } catch (_) {}
       const j = JSON.parse(crudo);
       return (Array.isArray(j) ? j : j.inversiones).map(normalizar);
     }
@@ -340,7 +270,7 @@ function cargar() {
 let datos = cargar();
 let todo = [], vista = [];
 let orden = { campo: 'fechaVencimiento', dir: 1 };
-let tab = 'inversiones', rango = 30, cuotasId = null;
+let cuotasId = null;
 
 const leerSnaps = () => { try { return JSON.parse(localStorage.getItem(CLAVE_SNAP) || '[]'); } catch (_) { return []; } };
 function respaldar(motivo) {
@@ -367,10 +297,7 @@ function descargar(obj, nombre) {
 }
 
 function exportar() {
-  descargar({ version: 3, exportado: new Date().toISOString(), config: { inflacion: cfg.inflacion }, inversiones: datos }, 'inversiones.json');
-  cfg.ultimoRespaldo = new Date().toISOString();
-  guardarCfg();
-  render();
+  descargar({ version: 3, exportado: new Date().toISOString(), inversiones: datos }, 'inversiones.json');
 }
 
 /* ---------- Análisis ---------- */
@@ -380,10 +307,9 @@ function analizar() {
   todo = datos.map(x => ({ x, c: calc(x) }));
   const q = plano($('buscar').value.trim());
   vista = todo.filter(({ x }) =>
-    (!$('fDueno').value || x.dueno === $('fDueno').value) &&
     (!$('fEntidad').value || x.entidad === $('fEntidad').value) &&
     (!$('fEstado').value || x.estado === $('fEstado').value) &&
-    plano([x.nombre, x.dueno, x.entidad, x.estado, x.notas, x.montoInvertido, x.fechaInicio, x.fechaVencimiento].join(' ')).includes(q)
+    plano([x.nombre, x.entidad, x.estado, x.montoInvertido, x.fechaInicio, x.fechaVencimiento].join(' ')).includes(q)
   ).sort((a, b) => {
     let va = valorOrden(a, orden.campo), vb = valorOrden(b, orden.campo);
     if (va === null) va = -Infinity;
@@ -393,20 +319,6 @@ function analizar() {
   });
 }
 
-function cobrosPendientes(lista) {
-  const items = [];
-  lista.forEach(o => {
-    if (o.x.estado === 'Finalizada') return;
-    o.x.pagos.forEach((p, i) => { if (!p.cobrada && p.fecha) items.push({ o, i, fecha: p.fecha, monto: o.c.cuotaNeta }); });
-  });
-  return items.sort((a, b) => a.fecha.localeCompare(b.fecha));
-}
-
-function porDecidir(lista) {
-  const hoy = hoyISO();
-  return lista.filter(({ x, c }) => !x.destino && (x.estado === 'Finalizada' || c.cobradas === x.cuotas || (x.fechaVencimiento && diasEntre(hoy, x.fechaVencimiento) <= 30)));
-}
-
 /* ---------- Pintado ---------- */
 function llenarFiltro(id, etiqueta, valores) {
   const sel = $(id), actual = sel.value;
@@ -414,51 +326,18 @@ function llenarFiltro(id, etiqueta, valores) {
   sel.value = valores.includes(actual) ? actual : '';
 }
 
-function pintarAlertas() {
-  const hoy = hoyISO(), items = cobrosPendientes(todo);
-  const atras = items.filter(i => i.fecha < hoy);
-  const sem = items.filter(i => i.fecha >= hoy && i.fecha <= aISO(aMs(hoy) + 7 * MS));
-  const dec = porDecidir(todo);
-  const av = [];
-  if (atras.length) av.push(['bg-red-100 text-red-900', `⚠ ${atras.length} cuota(s) atrasada(s) por ${dinero(sumar(atras, i => i.monto))}.`, 'tab', 'cobros', 'Ver cobros']);
-  if (sem.length) av.push(['bg-sky-100 text-sky-900', `${sem.length} cobro(s) en los próximos 7 días por ${dinero(sumar(sem, i => i.monto))}.`, 'tab', 'cobros', 'Ver cobros']);
-  if (dec.length) av.push(['bg-violet-100 text-violet-900', `↻ ${dec.length} inversión(es) vencida(s) o por vencer sin decidir qué hacer con el dinero.`, 'tab', 'cobros', 'Decidir']);
-  const ult = cfg.ultimoRespaldo;
-  const dias = ult ? Math.floor((Date.now() - Date.parse(ult)) / MS) : null;
-  if (datos.length && (dias === null || dias >= 7)) av.push(['bg-amber-100 text-amber-900', dias === null ? 'Aún no has exportado un respaldo de tus datos.' : `Hace ${dias} días que no exportas un respaldo.`, 'exportar', '', 'Exportar ahora']);
-  $('alertas').innerHTML = av.map(([cls, msg, acc, val, lbl]) => `
-    <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg p-3 text-sm ${cls}">
-      <span>${esc(msg)}</span>
-      <button class="font-medium underline" data-accion="${acc}" data-valor="${val}">${lbl}</button>
-    </div>`).join('');
-}
-
 function pintarKpis() {
-  const lista = vista;
-  const porEntidad = {};
-  lista.forEach(({ x }) => porEntidad[x.entidad] = (porEntidad[x.entidad] || 0) + x.montoInvertido);
-  const mayor = Object.entries(porEntidad).sort((a, b) => b[1] - a[1])[0];
-  const vigentes = lista.filter(({ x }) => x.estado !== 'Finalizada');
-  const capital = sumar(lista, o => o.x.montoInvertido);
-  const intNeto = sumar(lista, o => o.c.interesNeto);
-  const capRec = sumar(lista, o => o.c.capRec);
-  const conReal = lista.filter(o => o.c.rendReal !== null);
-  const capReal = sumar(conReal, o => o.x.montoInvertido);
-  const realPond = capReal > 0 ? sumar(conReal, o => o.x.montoInvertido * o.c.rendReal) / capReal : null;
   $('kpis').innerHTML = [
-    ['Total Invertido', dinero(capital), 'Según filtros'],
-    ['Total a Pagar', dinero(sumar(vigentes, o => o.c.porCobrar)), 'Falta por cobrar (bruto)'],
-    ['Inversiones Activas', vigentes.length, 'Al día + Pendientes'],
-    ['Mayor Entidad', mayor ? mayor[0] : '—', mayor ? dinero(mayor[1]) + ' invertidos' : 'Sin datos'],
-    ['Interés Neto Esperado', dinero(intNeto), capital > 0 ? 'Rend. neto total ' + pct(intNeto / capital * 100) : 'Sin datos'],
-    ['Capital Recuperado', dinero(capRec), capital > 0 ? pct(capRec / capital * 100) + ' del capital' : 'Sin datos'],
-    ['Capital por Recuperar', dinero(capital - capRec), 'Aún no devuelto'],
-    ['Rend. Real Promedio', pct(realPond), realPond === null ? 'Faltan fechas de inicio' : 'TEA neta − inflación ' + pct(cfg.inflacion)]
-  ].map(([t, v, n]) => `
+    ['Capital', dinero(sumar(vista, o => o.x.montoInvertido))],
+    ['Al finalizar', dinero(sumar(vista, o => o.c.alFinalizar))],
+    ['Capital recuperado', dinero(sumar(vista, o => o.c.capRec))],
+    ['Por recuperar', dinero(sumar(vista, o => o.c.capPorRec))],
+    ['Promedio interés', pct(vista.length ? sumar(vista, o => o.x.interes) / vista.length : 0)],
+    ['Interés total', dinero(sumar(vista, o => o.c.alFinalizar - o.x.montoInvertido))]
+  ].map(([t, v]) => `
     <div class="rounded-xl bg-white p-4 shadow-sm">
       <p class="text-xs uppercase text-slate-500">${t}</p>
-      <p class="break-words text-xl font-bold">${esc(v)}</p>
-      <p class="text-xs text-slate-400">${esc(n)}</p>
+      <p class="break-words text-xl font-bold">${v}</p>
     </div>`).join('');
 }
 
@@ -467,18 +346,13 @@ function pintarKpis() {
 function fila({ x, c }) {
   const hoy = hoyISO();
   const avance = Math.round(c.cobradas / x.cuotas * 100);
-  const real = c.rendReal === null ? '' : (c.rendReal < 0 ? 'text-red-600' : 'text-emerald-700');
-  const tags = [x.origenId ? '↻ Reinversión' : '', x.destino ? 'Destino: ' + x.destino : ''].filter(Boolean).join(' · ');
   const reinv = !x.destino && c.cobradas === x.cuotas;
   const id = esc(x.id);
   return `<tr class="hover:bg-slate-50">
-    <td class="px-3 py-2"><div class="font-medium">${esc(x.nombre)}</div>
-      ${tags ? `<div class="text-xs text-violet-600">${esc(tags)}</div>` : ''}
-      ${x.notas ? `<div class="max-w-[14rem] truncate text-xs text-slate-400" title="${esc(x.notas)}">${esc(x.notas)}</div>` : ''}</td>
-    <td class="px-3 py-2">${esc(x.dueno)}</td>
+    <td class="px-3 py-2"><div class="font-medium">${esc(x.nombre)}</div></td>
     <td class="px-3 py-2">${esc(x.entidad)}</td>
     <td class="whitespace-nowrap px-3 py-2">${dinero(x.montoInvertido)}</td>
-
+    <td class="whitespace-nowrap px-3 py-2">${pct(x.interes)}</td>
     <td class="whitespace-nowrap px-3 py-2">
       <div>${c.cobradas}/${x.cuotas}</div>
       <div class="mt-1 h-1.5 w-16 rounded bg-slate-200"><div class="h-1.5 rounded bg-indigo-500" style="width:${avance}%"></div></div>
@@ -488,6 +362,7 @@ function fila({ x, c }) {
     <td class="whitespace-nowrap px-3 py-2 ${c.proximo && c.proximo < hoy ? 'font-medium text-red-600' : ''}">${fechaCorta(c.proximo)}</td>
     <td class="whitespace-nowrap px-3 py-2">${dinero(c.capRec)}</td>
     <td class="whitespace-nowrap px-3 py-2">${dinero(c.capPorRec)}</td>
+    <td class="whitespace-nowrap px-3 py-2 font-medium">${dinero(c.alFinalizar)}</td>
     <td class="whitespace-nowrap px-3 py-2">${fechaCorta(x.fechaInicio)}</td>
     <td class="whitespace-nowrap px-3 py-2">${fechaCorta(x.fechaVencimiento)}</td>
     <td class="px-3 py-2"><span class="whitespace-nowrap rounded-full px-2 py-1 text-xs ${COLORES[x.estado]}">${x.estado}</span></td>
@@ -512,110 +387,34 @@ function pintarTabla() {
     [...new Set(vista.map(o => o.x[grupo]))].sort((a, b) => a.localeCompare(b, 'es')).forEach(g => {
       const items = vista.filter(o => o.x[grupo] === g);
       const cap = sumar(items, o => o.x.montoInvertido);
-      const inn = sumar(items, o => o.c.interesNeto);
-      const rec = sumar(items, o => o.c.capRec);
+      const td = v => `<td class="whitespace-nowrap px-3 py-2">${v}</td>`;
       html += `<tr class="bg-indigo-50 font-semibold">
-        <td class="px-3 py-2" colspan="3">${esc(g || '—')} (${items.length})</td>
-        <td class="whitespace-nowrap px-3 py-2">${dinero(cap)}</td>
-  
-        <td class="whitespace-nowrap px-3 py-2">${dinero(sumar(items, o => o.c.interes))}</td>
-        <td class="whitespace-nowrap px-3 py-2">${dinero(inn)}</td>
-        <td class="whitespace-nowrap px-3 py-2">${pct(cap > 0 ? inn / cap * 100 : 0)}</td>
-        <td colspan="5" class="px-3 py-2"></td>
-        <td class="whitespace-nowrap px-3 py-2">${dinero(rec)}</td>
-        <td class="whitespace-nowrap px-3 py-2">${dinero(cap - rec)}</td>
+        <td class="px-3 py-2" colspan="2">${esc(g || '—')} (${items.length})</td>
+        ${td(dinero(cap))}<td colspan="4"></td>
+        ${td(dinero(sumar(items, o => o.c.capRec)))}${td(dinero(sumar(items, o => o.c.capPorRec)))}${td(dinero(sumar(items, o => o.c.alFinalizar)))}
         <td colspan="4" class="px-3 py-2 text-xs text-slate-500">Subtotal</td>
       </tr>` + items.map(fila).join('');
     });
   } else html = vista.map(fila).join('');
-  $('cuerpo').innerHTML = html || '<tr><td colspan="19" class="p-6 text-center text-slate-500">No hay inversiones para mostrar.</td></tr>';
-}
-
-function itemFila(i, hoy) {
-  const d = diasEntre(hoy, i.fecha);
-  const cuando = d < 0 ? `hace ${-d} d` : d === 0 ? 'hoy' : `en ${d} d`;
-  return `<li class="flex items-center justify-between gap-2 py-2">
-    <div><p class="font-medium">${esc(i.o.x.nombre)} <span class="text-xs text-slate-400">cuota ${i.i + 1}/${i.o.x.cuotas}</span></p>
-      <p class="text-xs ${d < 0 ? 'text-red-600' : 'text-slate-500'}">${esc(i.o.x.entidad)} · ${fechaCorta(i.fecha)} (${cuando})</p></div>
-    <div class="whitespace-nowrap text-right"><p class="font-semibold">${dinero(i.monto)}</p>
-      <button class="text-xs text-indigo-600 hover:underline" data-accion="cobrar" data-id="${esc(i.o.x.id)}" data-idx="${i.i}">Marcar cobrada</button></div>
-  </li>`;
-}
-
-function pintarCobros() {
-  const hoy = hoyISO(), items = cobrosPendientes(vista);
-  const lim = aISO(aMs(hoy) + rango * MS);
-  const atras = items.filter(i => i.fecha < hoy);
-  const prox = items.filter(i => i.fecha >= hoy && i.fecha <= lim);
-  $('rangos').innerHTML = [30, 60, 90].map(r => `<button class="rounded-lg border px-2 py-1 text-xs ${r === rango ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300 bg-white'}" data-accion="rango" data-valor="${r}">${r} días</button>`).join('');
-  $('cobrosLista').innerHTML =
-    (atras.length ? `<h3 class="mt-1 text-sm font-semibold text-red-700">Atrasados · ${dinero(sumar(atras, i => i.monto))}</h3><ul class="divide-y">${atras.map(i => itemFila(i, hoy)).join('')}</ul>` : '') +
-    `<h3 class="mt-3 text-sm font-semibold">Próximos ${rango} días · ${dinero(sumar(prox, i => i.monto))}</h3>` +
-    (prox.length ? `<ul class="divide-y">${prox.map(i => itemFila(i, hoy)).join('')}</ul>` : '<p class="py-3 text-sm text-slate-500">No hay cobros en este período.</p>');
-
-  const dec = porDecidir(vista);
-  $('decisiones').innerHTML = dec.length ? `<ul class="divide-y">${dec.map(({ x, c }) => {
-    const fin = x.estado === 'Finalizada' || c.cobradas === x.cuotas;
-    const d = x.fechaVencimiento ? diasEntre(hoy, x.fechaVencimiento) : 0;
-    const estado = fin ? 'Finalizada' : (d < 0 ? `Venció hace ${-d} d` : `Vence en ${d} d (${fechaCorta(x.fechaVencimiento)})`);
-    const id = esc(x.id);
-    return `<li class="py-2"><div class="flex flex-wrap items-center justify-between gap-2">
-      <div><p class="font-medium">${esc(x.nombre)}</p><p class="text-xs text-slate-500">${esc(x.entidad)} · ${estado} · disponible ≈ ${dinero(x.montoInvertido + c.interesNeto)}</p></div>
-      <div class="flex gap-2 whitespace-nowrap">
-        <button class="btn !px-2 !py-1 text-xs" data-accion="reinvertir" data-id="${id}">Reinvertir</button>
-        <button class="btn !px-2 !py-1 text-xs" data-accion="retirado" data-id="${id}">Marcar retirado</button></div>
-    </div></li>`;
-  }).join('')}</ul>` : '<p class="py-3 text-sm text-slate-500">Nada pendiente de decidir.</p>';
-
-  pintarFlujo(items, hoy);
-}
-
-function pintarFlujo(items, hoy) {
-  const mes0 = hoy.slice(0, 7);
-  const meses = Array.from({ length: 12 }, (_, i) => sumarMeses(mes0 + '-01', i).slice(0, 7));
-  const tot = Object.fromEntries(meses.map(m => [m, 0]));
-  let despues = 0;
-  items.forEach(i => {
-    const m = i.fecha < hoy ? mes0 : i.fecha.slice(0, 7);
-    if (m in tot) tot[m] += i.monto; else if (m > meses[11]) despues += i.monto;
-  });
-  const max = Math.max(...Object.values(tot), 1);
-  const etiqueta = m => new Intl.DateTimeFormat('es', { month: 'short', year: '2-digit', timeZone: 'UTC' }).format(new Date(aMs(m + '-01')));
-  $('flujo').innerHTML = `
-    <div class="flex h-48 items-end gap-2">${meses.map(m => `
-      <div class="flex flex-1 flex-col items-center justify-end" title="${etiqueta(m)}: ${dinero(tot[m])}">
-        <span class="text-[10px] text-slate-500">${tot[m] ? dinero0(tot[m]) : ''}</span>
-        <div class="w-full rounded-t bg-indigo-500" style="height:${Math.round(tot[m] / max * 140)}px"></div>
-      </div>`).join('')}</div>
-    <div class="mt-1 flex gap-2">${meses.map(m => `<span class="flex-1 text-center text-[10px] text-slate-500">${etiqueta(m)}</span>`).join('')}</div>
-    <p class="mt-3 text-sm text-slate-600">Total próximos 12 meses: <b>${dinero(sumar(Object.values(tot), v => v))}</b>${despues ? ` · Después: <b>${dinero(despues)}</b>` : ''}. El mes actual incluye los cobros atrasados.</p>`;
+  $('cuerpo').innerHTML = html || '<tr><td colspan="14" class="p-6 text-center text-slate-500">No hay inversiones para mostrar.</td></tr>';
 }
 
 /* ---------- Render principal ---------- */
-function mostrarTab() {
-  $('tabs').innerHTML = TABS.map(([k, t]) => `<button class="whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium ${k === tab ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-800'}" data-accion="tab" data-valor="${k}">${t}</button>`).join('');
-  TABS.forEach(([k]) => $('t-' + k).classList.toggle('hidden', k !== tab));
-}
-
 function render() {
   const unicos = c => [...new Set(datos.map(x => x[c]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
-  llenarFiltro('fDueno', 'Dueño', unicos('dueno'));
   llenarFiltro('fEntidad', 'Entidad', unicos('entidad'));
   llenarFiltro('fEstado', 'Estado', ESTADOS);
   analizar();
-  pintarAlertas(); pintarKpis(); pintarTabla(); pintarCobros();
-  mostrarTab();
+  pintarKpis(); pintarTabla();
 }
 
 /* ---------- Modal de inversión ---------- */
 function vistaPrevia() {
   const v = Object.fromEntries(new FormData($('form')));
-  const n = k => parseFloat(v[k]) || 0;
-  if (!v.montoInvertido) { $('vista').textContent = 'Completa capital y monto a recibir para ver el cálculo automático.'; return; }
-  const cuotas = nCuotas(v.cuotas), ini = esFecha(v.fechaInicio) ? v.fechaInicio : '', ven = esFecha(v.fechaVencimiento) ? v.fechaVencimiento : '';
-  const x = { montoInvertido: n('montoInvertido'), comision: n('comision'), retencion: Math.min(100, n('retencion')), penalidad: n('penalidad'), cuotas, fechaInicio: ini, fechaVencimiento: ven, estado: 'Al día', pagos: generarPagos(ini, ven, cuotas) };
-  const c = calc(x);
-  $('vista').textContent = `Interés bruto ${dinero(c.interes)} · neto ${dinero(c.interesNeto)} (${pct(c.rendNeto)}) · TEA neta ${pct(c.tea)} · Real ${pct(c.rendReal)} · Cuota ${dinero(c.valorCuota)}` + (x.penalidad ? ` · Penalidad ≈ ${dinero(c.penalidadMonto)}` : '');
+  if (!v.montoInvertido || !v.interes) { $('vista').textContent = 'Completa capital e interés para ver el cálculo.'; return; }
+  const cap = parseFloat(v.montoInvertido) || 0, cuotas = nCuotas(v.cuotas);
+  const fin = redondear(cap * (1 + (parseFloat(v.interes) || 0) / 100));
+  $('vista').textContent = `Interés ${dinero(fin - cap)} · Al finalizar ${dinero(fin)} · Valor cuota ${dinero(fin / cuotas)}`;
 }
 
 function abrirModal(x, pre) {
@@ -641,14 +440,13 @@ function pintarCuotas() {
   if (!x) { $('dlgCuotas').close(); return; }
   const c = calc(x), hoy = hoyISO();
   $('cuotasTitulo').textContent = x.nombre;
-  $('cuotasResumen').textContent = `${c.cobradas}/${x.cuotas} cobradas · Capital recuperado ${dinero(c.capRec)} · Por recuperar ${dinero(c.capPorRec)}` +
-    (x.penalidad > 0 ? ` · Si retiras antes: penalidad ${pct(x.penalidad)} ≈ ${dinero(c.penalidadMonto)}` : '');
+  $('cuotasResumen').textContent = `${c.cobradas}/${x.cuotas} cobradas · Capital recuperado ${dinero(c.capRec)} · Por recuperar ${dinero(c.capPorRec)}`;
   $('cuotasLista').innerHTML = x.pagos.map((p, i) => {
     const estado = p.cobrada ? `<span class="text-emerald-700">Cobrada ${fechaCorta(p.cobrada)}</span>`
       : (p.fecha && p.fecha < hoy ? '<span class="font-medium text-red-600">Atrasada</span>' : '<span class="text-slate-500">Pendiente</span>');
     return `<tr class="border-t"><td class="py-2 pr-2">${i + 1}</td>
       <td class="pr-2"><input type="date" class="campo !w-40" data-k="fecha" data-i="${i}" value="${p.fecha}"></td>
-      <td class="pr-2">${dinero(c.cuotaNeta)}</td><td class="pr-2">${estado}</td>
+      <td class="pr-2">${dinero(c.valorCuota)}</td><td class="pr-2">${estado}</td>
       <td><label class="flex items-center gap-1"><input type="checkbox" data-k="cobrada" data-i="${i}" ${p.cobrada ? 'checked' : ''}> Cobrada</label></td></tr>`;
   }).join('');
 }
@@ -663,18 +461,12 @@ function pintarRespaldos() {
     </li>`).join('') : '<li class="py-2 text-slate-500">Aún no hay respaldos.</li>';
 }
 
-function sincronizarCfgInputs() {
-  $('inflacion').value = cfg.inflacion;
-}
-
 /* ---------- Eventos ---------- */
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-accion]');
   if (!b) return;
-  const { accion: a, id, idx, valor } = b.dataset;
+  const { accion: a, id, idx } = b.dataset;
   const x = datos.find(d => d.id === id);
-  if (a === 'tab') { tab = valor; mostrarTab(); return; }
-  if (a === 'rango') { rango = +valor; pintarCobros(); return; }
   if (a === 'exportar') { exportar(); return; }
   if (a === 'respaldos') { pintarRespaldos(); $('dlgRespaldos').showModal(); return; }
   if (a === 'bajar-respaldo') { const s = leerSnaps()[+idx]; if (s) descargar({ version: 3, exportado: s.t, inversiones: s.datos }, 'respaldo-' + s.t.slice(0, 10) + '.json'); return; }
@@ -689,11 +481,9 @@ document.addEventListener('click', e => {
   if (a === 'editar') abrirModal(x);
   if (a === 'cuotas') { cuotasId = x.id; pintarCuotas(); $('dlgCuotas').showModal(); }
   if (a === 'eliminar') pedirConfirmacion(`¿Eliminar "${x.nombre}"?`, 'Eliminar', () => { respaldar('Antes de eliminar'); datos = datos.filter(d => d.id !== id); });
-  if (a === 'cobrar') { x.pagos[+idx].cobrada = hoyISO(); sincronizarEstado(x); guardar(); render(); }
-  if (a === 'retirado') { x.destino = 'Retirado'; guardar(); render(); }
   if (a === 'reinvertir') {
     const c = calc(x);
-    abrirModal(null, { nombre: 'Reinversión de ' + x.nombre, dueno: x.dueno, entidad: x.entidad, montoInvertido: redondear(x.montoInvertido + c.interesNeto), fechaInicio: hoyISO(), origenId: x.id, notas: `Proviene de "${x.nombre}"` });
+    abrirModal(null, { nombre: 'Reinversión de ' + x.nombre, entidad: x.entidad, montoInvertido: c.alFinalizar, interes: x.interes, fechaInicio: hoyISO(), origenId: x.id });
   }
 });
 
@@ -736,13 +526,8 @@ $('cabecera').addEventListener('click', e => {
   render();
 });
 
-$('inflacion').addEventListener('input', e => {
-  const v = parseFloat(e.target.value);
-  cfg.inflacion = Number.isFinite(v) ? v : 0;
-  guardarCfg(); render();
-});
 $('buscar').addEventListener('input', render);
-['fDueno', 'fEntidad', 'fEstado', 'agrupar'].forEach(id => $(id).addEventListener('change', render));
+['fEntidad', 'fEstado', 'agrupar'].forEach(id => $(id).addEventListener('change', render));
 $('btnNueva').onclick = () => abrirModal();
 
 $('btnImportar').onclick = () => $('archivo').click();
@@ -760,21 +545,15 @@ $('archivo').onchange = async e => {
       ids.add(x.id);
       return x;
     });
-    const conf = Array.isArray(json) ? null : json.config;
     pedirConfirmacion(`Se reemplazarán los datos actuales por ${nuevos.length} registros. ¿Continuar?`, 'Reemplazar', () => {
       respaldar('Antes de importar');
       datos = nuevos;
-      if (conf) {
-        if (conf.inflacion !== null && conf.inflacion !== undefined && Number.isFinite(+conf.inflacion)) cfg.inflacion = +conf.inflacion;
-        guardarCfg(); sincronizarCfgInputs();
-      }
     });
   } catch (error) {
     alert('No se pudo importar: ' + error.message);
   }
 };
 
-sincronizarCfgInputs();
 guardar();
 render();
 </script>
