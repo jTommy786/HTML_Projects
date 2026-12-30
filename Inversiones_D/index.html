@@ -27,18 +27,10 @@
     <div id="kpis" class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6"></div>
   </header>
 
-  <section class="panel grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
-    <input id="buscar" type="search" class="campo lg:col-span-2" placeholder="Buscar..." aria-label="Buscar">
-    <select id="fEntidad" class="campo" aria-label="Filtrar por entidad"></select>
-    <select id="fEstado" class="campo" aria-label="Filtrar por estado"></select>
-    <select id="agrupar" class="campo" aria-label="Agrupar por">
-      <option value="">Agrupar por: Ninguno</option>
-      <option value="entidad">Agrupar por: Entidad</option>
-      <option value="estado">Agrupar por: Estado</option>
-    </select>
-    <div class="flex flex-wrap items-center justify-end gap-2 sm:col-span-2 lg:col-span-5">
+  <section class="panel flex flex-wrap items-center gap-2">
+    <input id="buscar" type="search" class="campo !w-auto min-w-[12rem] flex-1" placeholder="Buscar..." aria-label="Buscar">
+    <div class="flex flex-wrap items-center justify-end gap-2">
       <div class="flex flex-wrap gap-2">
-        <button class="btn" data-accion="respaldos">Respaldos</button>
         <button class="btn" data-accion="exportar">Exportar JSON</button>
         <button id="btnImportar" class="btn">Importar JSON</button>
         <input id="archivo" type="file" accept=".json,application/json" class="hidden">
@@ -67,9 +59,8 @@
     <label class="text-sm">Capital invertido<input name="montoInvertido" type="number" min="0" step="0.01" class="campo" required></label>
 
     <label class="text-sm">Interés (% por todo el plazo)<input name="interes" type="number" min="0" step="0.01" class="campo" required></label>
-    <label class="text-sm">Fecha de inicio<input name="fechaInicio" type="date" class="campo"></label>
-    <label class="text-sm">Fecha de vencimiento<input name="fechaVencimiento" type="date" class="campo" required></label>
-    <label class="text-sm">Número de cuotas<input name="cuotas" type="number" min="1" max="360" step="1" value="1" class="campo" required></label>
+    <label class="text-sm">Fecha de inicio<input name="fechaInicio" type="date" class="campo" required></label>
+    <label class="text-sm">Número de cuotas mensuales<input name="cuotas" type="number" min="1" max="360" step="1" value="1" class="campo" required></label>
     <p id="vista" class="rounded-lg bg-indigo-50 p-3 text-sm text-indigo-900 sm:col-span-2"></p>
     <div class="flex justify-end gap-2 sm:col-span-2">
       <button type="button" class="btn" onclick="modal.close()">Cancelar</button>
@@ -95,18 +86,6 @@
   </div>
 </dialog>
 
-<dialog id="dlgRespaldos" class="m-auto max-h-[95vh] w-[95%] max-w-xl overflow-y-auto rounded-xl p-0 shadow-xl backdrop:bg-slate-900/50">
-  <div class="space-y-3 p-5">
-    <div class="flex items-center justify-between">
-      <h2 class="text-lg font-semibold">Respaldos</h2>
-      <button class="btn" onclick="dlgRespaldos.close()">Cerrar</button>
-    </div>
-    <p class="text-xs text-slate-500">La app guarda copias automáticas en este navegador (últimas 10) y antes de eliminar, importar o restaurar. Si borras el caché o cambias de equipo se pierden: exporta el JSON y guárdalo en otro lugar.</p>
-    <button class="btn-pri" data-accion="exportar">Exportar JSON ahora</button>
-    <ul id="listaRespaldos" class="divide-y text-sm"></ul>
-  </div>
-</dialog>
-
 <dialog id="confirmar" class="m-auto w-[95%] max-w-sm rounded-xl p-5 shadow-xl backdrop:bg-slate-900/50">
   <p id="confirmarTexto" class="mb-4"></p>
   <div class="flex justify-end gap-2">
@@ -117,7 +96,7 @@
 
 <script>
 const CLAVES = ['inversiones_v3', 'inversiones_v2', 'inversiones_v1'];
-const CLAVE = CLAVES[0], CLAVE_SNAP = 'inversiones_respaldos';
+const CLAVE = CLAVES[0];
 const ESTADOS = ['Al día', 'Pendiente', 'Finalizada'];
 const COLORES = { 'Al día': 'bg-emerald-100 text-emerald-800', 'Pendiente': 'bg-amber-100 text-amber-800', 'Finalizada': 'bg-slate-200 text-slate-700' };
 const COLUMNAS = [
@@ -170,7 +149,8 @@ function avisar(mensaje) {
 function generarPagos(inicio, venc, n) {
   return Array.from({ length: n }, (_, i) => {
     let f = '';
-    if (venc && inicio) f = aISO(aMs(inicio) + Math.round(diasEntre(inicio, venc) * (i + 1) / n) * MS);
+    if (inicio && (!venc || venc === sumarMeses(inicio, n))) f = sumarMeses(inicio, i + 1);
+    else if (venc && inicio) f = aISO(aMs(inicio) + Math.round(diasEntre(inicio, venc) * (i + 1) / n) * MS);
     else if (venc) f = sumarMeses(venc, -(n - 1 - i));
     return { fecha: f, cobrada: '' };
   });
@@ -187,7 +167,8 @@ function normalizar(x) {
   if (!x || typeof x !== 'object') throw new Error('registro no válido');
   const cuotas = nCuotas(x.cuotas);
   const estado = ESTADOS.includes(x.estado) ? x.estado : 'Pendiente';
-  const ini = fecha(x.fechaInicio), ven = fecha(x.fechaVencimiento);
+  const ini = fecha(x.fechaInicio);
+  const ven = fecha(x.fechaVencimiento) || (ini ? sumarMeses(ini, cuotas) : '');
   if (ini && ven && ven < ini) throw new Error('el vencimiento es anterior al inicio');
   let pagos;
   if (Array.isArray(x.pagos) && x.pagos.length === cuotas) {
@@ -235,19 +216,19 @@ function sincronizarEstado(x) {
   else if (!todas && x.estado === 'Finalizada') x.estado = 'Al día';
 }
 
-/* ---------- Datos, persistencia y respaldos ---------- */
-function ejemplo(entidad, cap, interes, mIni, mVen, cuotas, cobradas, estado) {
-  const hoy = hoyISO(), ini = sumarMeses(hoy, mIni), ven = sumarMeses(hoy, mVen);
+/* ---------- Datos y persistencia ---------- */
+function ejemplo(entidad, cap, interes, mIni, cuotas, cobradas, estado) {
+  const hoy = hoyISO(), ini = sumarMeses(hoy, mIni), ven = sumarMeses(ini, cuotas);
   const pagos = generarPagos(ini, ven, cuotas).map((p, i) => ({ fecha: p.fecha, cobrada: i < cobradas ? p.fecha : '' }));
   return normalizar({ id: nuevoId(), entidad, montoInvertido: cap, interes, fechaInicio: ini, fechaVencimiento: ven, cuotas, pagos, estado });
 }
 function ejemplos() {
   return [
-    ejemplo('Banco Pichincha', 20000, 15, -3, 9, 1, 0, 'Al día'),
-    ejemplo('Produbanco', 3000, 7, -5, 1, 6, 3, 'Pendiente'),
-    ejemplo('Banco Guayaquil', 2500, 8, -6, 6, 12, 6, 'Al día'),
-    ejemplo('Cooperativa JEP', 1500, 12, -7, -1, 6, 6, 'Finalizada'),
-    ejemplo('Banco Pichincha', 4000, 9, -4, 8, 12, 4, 'Al día')
+    ejemplo('Banco Pichincha', 20000, 15, -3, 12, 2, 'Al día'),
+    ejemplo('Produbanco', 3000, 7, -5, 6, 3, 'Pendiente'),
+    ejemplo('Banco Guayaquil', 2500, 8, -6, 12, 6, 'Al día'),
+    ejemplo('Cooperativa JEP', 1500, 12, -7, 6, 6, 'Finalizada'),
+    ejemplo('Banco Pichincha', 4000, 9, -4, 12, 4, 'Al día')
   ];
 }
 
@@ -273,20 +254,9 @@ let todo = [], vista = [];
 let orden = { campo: 'fechaVencimiento', dir: 1 };
 let cuotasId = null;
 
-const leerSnaps = () => { try { return JSON.parse(localStorage.getItem(CLAVE_SNAP) || '[]'); } catch (_) { return []; } };
-function respaldar(motivo) {
-  try {
-    const s = leerSnaps();
-    s.unshift({ t: new Date().toISOString(), motivo, datos });
-    localStorage.setItem(CLAVE_SNAP, JSON.stringify(s.slice(0, 10)));
-  } catch (_) {}
-}
-
 function guardar() {
   try { localStorage.setItem(CLAVE, JSON.stringify(datos)); }
   catch (e) { avisar('No se pudo guardar en este navegador. Exporta un JSON para no perder tus cambios.'); return; }
-  const s = leerSnaps();
-  if (!s.length || Date.now() - Date.parse(s[0].t) > 12 * 3600e3) respaldar('Automático');
 }
 
 function descargar(obj, nombre) {
@@ -308,8 +278,6 @@ function analizar() {
   todo = datos.map(x => ({ x, c: calc(x) }));
   const q = plano($('buscar').value.trim());
   vista = todo.filter(({ x }) =>
-    (!$('fEntidad').value || x.entidad === $('fEntidad').value) &&
-    (!$('fEstado').value || x.estado === $('fEstado').value) &&
     plano([x.entidad, x.estado, x.montoInvertido, x.fechaInicio, x.fechaVencimiento].join(' ')).includes(q)
   ).sort((a, b) => {
     let va = valorOrden(a, orden.campo), vb = valorOrden(b, orden.campo);
@@ -321,12 +289,6 @@ function analizar() {
 }
 
 /* ---------- Pintado ---------- */
-function llenarFiltro(id, etiqueta, valores) {
-  const sel = $(id), actual = sel.value;
-  sel.innerHTML = `<option value="">${etiqueta}: Todos</option>` + valores.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
-  sel.value = valores.includes(actual) ? actual : '';
-}
-
 function pintarKpis() {
   $('kpis').innerHTML = [
     ['Capital', dinero(sumar(vista, o => o.x.montoInvertido))],
@@ -379,40 +341,29 @@ function pintarTabla() {
       <button class="whitespace-nowrap text-left font-semibold uppercase" data-orden="${c}">${t} ${orden.campo === c ? (orden.dir > 0 ? '▲' : '▼') : ''}</button>
     </th>`).join('') + '<th class="px-3 py-3">Acciones</th></tr>';
 
-  const grupo = $('agrupar').value;
-  let html = '';
-  if (grupo) {
-    [...new Set(vista.map(o => o.x[grupo]))].sort((a, b) => a.localeCompare(b, 'es')).forEach(g => {
-      const items = vista.filter(o => o.x[grupo] === g);
-      const cap = sumar(items, o => o.x.montoInvertido);
-      const td = v => `<td class="whitespace-nowrap px-3 py-2">${v}</td>`;
-      html += `<tr class="bg-indigo-50 font-semibold">
-        <td class="px-3 py-2" colspan="1">${esc(g || '—')} (${items.length})</td>
-        ${td(dinero(cap))}<td colspan="4"></td>
-        ${td(dinero(sumar(items, o => o.c.capRec)))}${td(dinero(sumar(items, o => o.c.capPorRec)))}${td(dinero(sumar(items, o => o.c.alFinalizar)))}
-        <td colspan="4" class="px-3 py-2 text-xs text-slate-500">Subtotal</td>
-      </tr>` + items.map(fila).join('');
-    });
-  } else html = vista.map(fila).join('');
+  const html = vista.map(fila).join('');
   $('cuerpo').innerHTML = html || '<tr><td colspan="13" class="p-6 text-center text-slate-500">No hay inversiones para mostrar.</td></tr>';
 }
 
 /* ---------- Render principal ---------- */
 function render() {
-  const unicos = c => [...new Set(datos.map(x => x[c]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
-  llenarFiltro('fEntidad', 'Entidad', unicos('entidad'));
-  llenarFiltro('fEstado', 'Estado', ESTADOS);
   analizar();
   pintarKpis(); pintarTabla();
 }
 
 /* ---------- Modal de inversión ---------- */
+// Si no cambian inicio ni cuotas, se respeta el vencimiento ya guardado
+function vencimientoDe(inicio, n, prev) {
+  return prev && prev.cuotas === n && prev.fechaInicio === inicio && prev.fechaVencimiento ? prev.fechaVencimiento : sumarMeses(inicio, n);
+}
+
 function vistaPrevia() {
   const v = Object.fromEntries(new FormData($('form')));
   if (!v.montoInvertido || !v.interes) { $('vista').textContent = 'Completa capital e interés para ver el cálculo.'; return; }
   const cap = parseFloat(v.montoInvertido) || 0, cuotas = nCuotas(v.cuotas);
   const fin = redondear(cap * (1 + (parseFloat(v.interes) || 0) / 100));
-  $('vista').textContent = `Interés ${dinero(fin - cap)} · Al finalizar ${dinero(fin)} · Valor cuota ${dinero(fin / cuotas)}`;
+  $('vista').textContent = `Interés ${dinero(fin - cap)} · Al finalizar ${dinero(fin)} · Valor cuota ${dinero(fin / cuotas)}` +
+    (esFecha(v.fechaInicio) ? ` · Vence ${fechaCorta(vencimientoDe(v.fechaInicio, cuotas, datos.find(d => d.id === v.id)))}` : '');
 }
 
 function abrirModal(x) {
@@ -432,7 +383,7 @@ function pedirConfirmacion(texto, boton, accion) {
   $('confirmar').showModal();
 }
 
-/* ---------- Detalle de cuotas y respaldos ---------- */
+/* ---------- Detalle de cuotas ---------- */
 function pintarCuotas() {
   const x = datos.find(d => d.id === cuotasId);
   if (!x) { $('dlgCuotas').close(); return; }
@@ -449,16 +400,6 @@ function pintarCuotas() {
   }).join('');
 }
 
-function pintarRespaldos() {
-  const s = leerSnaps();
-  $('listaRespaldos').innerHTML = s.length ? s.map((r, i) => `
-    <li class="flex flex-wrap items-center justify-between gap-2 py-2">
-      <div><p class="font-medium">${esc(new Date(r.t).toLocaleString('es'))}</p><p class="text-xs text-slate-500">${esc(r.motivo)} · ${r.datos.length} registros</p></div>
-      <div class="flex gap-2"><button class="btn !px-2 !py-1 text-xs" data-accion="bajar-respaldo" data-idx="${i}">Descargar</button>
-      <button class="btn !px-2 !py-1 text-xs" data-accion="restaurar" data-idx="${i}">Restaurar</button></div>
-    </li>`).join('') : '<li class="py-2 text-slate-500">Aún no hay respaldos.</li>';
-}
-
 /* ---------- Eventos ---------- */
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-accion]');
@@ -466,19 +407,10 @@ document.addEventListener('click', e => {
   const { accion: a, id, idx } = b.dataset;
   const x = datos.find(d => d.id === id);
   if (a === 'exportar') { exportar(); return; }
-  if (a === 'respaldos') { pintarRespaldos(); $('dlgRespaldos').showModal(); return; }
-  if (a === 'bajar-respaldo') { const s = leerSnaps()[+idx]; if (s) descargar({ version: 3, exportado: s.t, inversiones: s.datos }, 'respaldo-' + s.t.slice(0, 10) + '.json'); return; }
-  if (a === 'restaurar') {
-    const s = leerSnaps()[+idx];
-    if (!s) return;
-    $('dlgRespaldos').close();
-    pedirConfirmacion(`Se reemplazarán los datos actuales por el respaldo del ${new Date(s.t).toLocaleString('es')}. ¿Continuar?`, 'Restaurar', () => { respaldar('Antes de restaurar'); datos = s.datos.map(normalizar); });
-    return;
-  }
   if (!x) return;
   if (a === 'editar') abrirModal(x);
   if (a === 'cuotas') { cuotasId = x.id; pintarCuotas(); $('dlgCuotas').showModal(); }
-  if (a === 'eliminar') pedirConfirmacion(`¿Eliminar la inversión de ${dinero(x.montoInvertido)} en ${x.entidad}?`, 'Eliminar', () => { respaldar('Antes de eliminar'); datos = datos.filter(d => d.id !== id); });
+  if (a === 'eliminar') pedirConfirmacion(`¿Eliminar la inversión de ${dinero(x.montoInvertido)} en ${x.entidad}?`, 'Eliminar', () => { datos = datos.filter(d => d.id !== id); });
 });
 
 $('cuotasLista').addEventListener('change', e => {
@@ -496,10 +428,11 @@ $('form').addEventListener('submit', e => {
   e.preventDefault();
   const raw = Object.fromEntries(new FormData(e.target));
   const prev = datos.find(d => d.id === raw.id);
+  const n = nCuotas(raw.cuotas);
+  raw.fechaVencimiento = vencimientoDe(raw.fechaInicio, n, prev);
   if (prev) {
-    const n = nCuotas(raw.cuotas);
-    if (n === prev.cuotas && raw.fechaInicio === prev.fechaInicio && raw.fechaVencimiento === prev.fechaVencimiento) raw.pagos = prev.pagos;
-    else raw.pagos = generarPagos(esFecha(raw.fechaInicio) ? raw.fechaInicio : '', esFecha(raw.fechaVencimiento) ? raw.fechaVencimiento : '', n)
+    if (n === prev.cuotas && raw.fechaInicio === prev.fechaInicio) raw.pagos = prev.pagos;
+    else raw.pagos = generarPagos(raw.fechaInicio, raw.fechaVencimiento, n)
       .map((p, i) => ({ fecha: p.fecha, cobrada: prev.pagos[i]?.cobrada || '' }));
   }
   let r;
@@ -520,7 +453,6 @@ $('cabecera').addEventListener('click', e => {
 });
 
 $('buscar').addEventListener('input', render);
-['fEntidad', 'fEstado', 'agrupar'].forEach(id => $(id).addEventListener('change', render));
 $('btnNueva').onclick = () => abrirModal();
 
 $('btnImportar').onclick = () => $('archivo').click();
@@ -539,7 +471,6 @@ $('archivo').onchange = async e => {
       return x;
     });
     pedirConfirmacion(`Se reemplazarán los datos actuales por ${nuevos.length} registros. ¿Continuar?`, 'Reemplazar', () => {
-      respaldar('Antes de importar');
       datos = nuevos;
     });
   } catch (error) {
