@@ -90,7 +90,7 @@
     <label class="text-sm">Entidad<input name="entidad" class="campo" required></label>
     <label class="text-sm">Estado<select name="estado" class="campo"></select></label>
     <label class="text-sm">Capital invertido<input name="montoInvertido" type="number" min="0" step="0.01" class="campo" required></label>
-    <label class="text-sm">Monto total a recibir<input name="montoAPagar" type="number" min="0" step="0.01" class="campo" required></label>
+
     <label class="text-sm">Fecha de inicio<input name="fechaInicio" type="date" class="campo"></label>
     <label class="text-sm">Fecha de vencimiento<input name="fechaVencimiento" type="date" class="campo" required></label>
     <label class="text-sm">Número de cuotas<input name="cuotas" type="number" min="1" max="360" step="1" value="1" class="campo" required></label>
@@ -244,7 +244,7 @@ function normalizar(x) {
     dueno: texto(x.dueno),
     entidad: texto(x.entidad),
     montoInvertido: numero(x.montoInvertido),
-    montoAPagar: numero(x.montoAPagar),
+  
     comision: numero(x.comision ?? 0),
     retencion: Math.min(100, numero(x.retencion ?? 0)),
     penalidad: Math.min(100, numero(x.penalidad ?? 0)),
@@ -310,7 +310,7 @@ function sincronizarEstado(x) {
 function ejemplo(nombre, dueno, entidad, cap, rec, mIni, mVen, cuotas, cobradas, estado, notas, extra = {}) {
   const hoy = hoyISO(), ini = sumarMeses(hoy, mIni), ven = sumarMeses(hoy, mVen);
   const pagos = generarPagos(ini, ven, cuotas).map((p, i) => ({ fecha: p.fecha, cobrada: i < cobradas ? p.fecha : '' }));
-  return normalizar({ id: nuevoId(), nombre, dueno, entidad, montoInvertido: cap, montoAPagar: rec, fechaInicio: ini, fechaVencimiento: ven, cuotas, pagos, estado, notas, ...extra });
+  return normalizar({ id: nuevoId(), nombre, dueno, entidad, montoInvertido: cap, fechaInicio: ini, fechaVencimiento: ven, cuotas, pagos, estado, notas, ...extra });
 }
 function ejemplos() {
   return [
@@ -383,7 +383,7 @@ function analizar() {
     (!$('fDueno').value || x.dueno === $('fDueno').value) &&
     (!$('fEntidad').value || x.entidad === $('fEntidad').value) &&
     (!$('fEstado').value || x.estado === $('fEstado').value) &&
-    plano([x.nombre, x.dueno, x.entidad, x.estado, x.notas, x.montoInvertido, x.montoAPagar, x.fechaInicio, x.fechaVencimiento].join(' ')).includes(q)
+    plano([x.nombre, x.dueno, x.entidad, x.estado, x.notas, x.montoInvertido, x.fechaInicio, x.fechaVencimiento].join(' ')).includes(q)
   ).sort((a, b) => {
     let va = valorOrden(a, orden.campo), vb = valorOrden(b, orden.campo);
     if (va === null) va = -Infinity;
@@ -517,7 +517,7 @@ function pintarTabla() {
       html += `<tr class="bg-indigo-50 font-semibold">
         <td class="px-3 py-2" colspan="3">${esc(g || '—')} (${items.length})</td>
         <td class="whitespace-nowrap px-3 py-2">${dinero(cap)}</td>
-        <td class="whitespace-nowrap px-3 py-2">${dinero(sumar(items, o => o.x.montoAPagar))}</td>
+  
         <td class="whitespace-nowrap px-3 py-2">${dinero(sumar(items, o => o.c.interes))}</td>
         <td class="whitespace-nowrap px-3 py-2">${dinero(inn)}</td>
         <td class="whitespace-nowrap px-3 py-2">${pct(cap > 0 ? inn / cap * 100 : 0)}</td>
@@ -611,9 +611,9 @@ function render() {
 function vistaPrevia() {
   const v = Object.fromEntries(new FormData($('form')));
   const n = k => parseFloat(v[k]) || 0;
-  if (!v.montoInvertido || !v.montoAPagar) { $('vista').textContent = 'Completa capital y monto a recibir para ver el cálculo automático.'; return; }
+  if (!v.montoInvertido) { $('vista').textContent = 'Completa capital y monto a recibir para ver el cálculo automático.'; return; }
   const cuotas = nCuotas(v.cuotas), ini = esFecha(v.fechaInicio) ? v.fechaInicio : '', ven = esFecha(v.fechaVencimiento) ? v.fechaVencimiento : '';
-  const x = { montoInvertido: n('montoInvertido'), montoAPagar: n('montoAPagar'), comision: n('comision'), retencion: Math.min(100, n('retencion')), penalidad: n('penalidad'), cuotas, fechaInicio: ini, fechaVencimiento: ven, estado: 'Al día', pagos: generarPagos(ini, ven, cuotas) };
+  const x = { montoInvertido: n('montoInvertido'), comision: n('comision'), retencion: Math.min(100, n('retencion')), penalidad: n('penalidad'), cuotas, fechaInicio: ini, fechaVencimiento: ven, estado: 'Al día', pagos: generarPagos(ini, ven, cuotas) };
   const c = calc(x);
   $('vista').textContent = `Interés bruto ${dinero(c.interes)} · neto ${dinero(c.interesNeto)} (${pct(c.rendNeto)}) · TEA neta ${pct(c.tea)} · Real ${pct(c.rendReal)} · Cuota ${dinero(c.valorCuota)}` + (x.penalidad ? ` · Penalidad ≈ ${dinero(c.penalidadMonto)}` : '');
 }
